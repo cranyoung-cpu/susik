@@ -15,7 +15,28 @@ function bin(a,op,b){const x=constant(a),y=constant(b);if(x&&y){try{if(op==='+')
  return `(${a})${op}(${b})`;
 }
 const add=(a,b)=>bin(a,'+',b),mul=(a,b)=>bin(a,'*',b),div=(a,b)=>bin(a,'/',b),pow=(a,b)=>bin(a,'^',b),minus=a=>mul('-1',a);
-function piCoefficient(node){const n=un(node);if(n.isSymbolNode&&n.name==='pi')return constant('1');if(n.isOperatorNode&&n.args.length===1){const a=piCoefficient(n.args[0]);return a&&(n.op==='-'?a.neg():a);}if(n.isOperatorNode&&['*','/'].includes(n.op)){const a=piCoefficient(n.args[0]),b=constant(str(n.args[1]));if(a&&b)return n.op==='*'?a.mul(b):b.zero?null:a.mul(b.inv());if(n.op==='*'){const c=constant(str(n.args[0])),d=piCoefficient(n.args[1]);if(c&&d)return c.mul(d);}}return null;}
+function piCoefficient(node){
+ const n=un(node);
+ if(n.isSymbolNode&&n.name==='pi')return constant('1');
+ if(n.isConstantNode&&n.value===0)return constant('0');
+ if(!n.isOperatorNode)return null;
+ const [left,right]=n.args;
+ if(!right){const a=piCoefficient(left);return a&&(n.op==='-'?a.neg():a);}
+ // Only combine terms that are each known multiples of pi, never radian offsets.
+ if(n.op==='+'||n.op==='-'){
+  const a=piCoefficient(left),b=piCoefficient(right);
+  return a&&b?a.add(n.op==='-'?b.neg():b):null;
+ }
+ if(n.op==='*'||n.op==='/'){
+  const a=piCoefficient(left),b=constant(str(right));
+  if(a&&b)return n.op==='*'?a.mul(b):b.zero?null:a.mul(b.inv());
+  if(n.op==='*'){
+   const c=constant(str(left)),d=piCoefficient(right);
+   if(c&&d)return c.mul(d);
+  }
+ }
+ return null;
+}
 // Exact quarter turns must not become tiny nonzero denominators through Math.sin/cos.
 function exactTrig(n){
  if(!n.isFunctionNode||!['sin','cos','tan'].includes(n.fn.name))return undefined;
