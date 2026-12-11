@@ -17,11 +17,23 @@ export function setInputKeyboard(input,system=false,touch=false){
  mountInputPosition(input);updateInputPosition(input);
 }
 
+// Text input selection offsets count UTF-16 code units, not Unicode code points.
+function backwardDeletionRange(text,start,end){
+ const splits=i=>{
+  const before=text.charCodeAt(i-1),after=text.charCodeAt(i);
+  return before>=0xd800&&before<=0xdbff&&after>=0xdc00&&after<=0xdfff;
+ };
+ if(start!==end)return [splits(start)?start-1:start,splits(end)?end+1:end];
+ if(splits(start))return [start-1,end+1];
+ if(start===0)return [0,0];
+ return [splits(start-1)?start-2:start-1,end];
+}
 export function pressInputKey(input,key,max=2000){
  const value=input.value,start=input.selectionStart??value.length,end=input.selectionEnd??start;let pos=start,next=value;
  if(key==='←'||key==='→')pos=nextInputPosition(value,start,end,key==='←'?-1:1);
  else if(key==='AC'||key==='지우기'){next='';pos=0;}
  else if(key==='±'){next=value.startsWith('-(')&&value.endsWith(')')?value.slice(2,-1):value?`-(${value})`:'-';pos=next.length;}
- else {const a=key==='⌫'&&start===end?Math.max(0,start-1):start,insert=key==='⌫'?'':key;next=value.slice(0,a)+insert+value.slice(end);pos=key==='log(,2)'?a+4:a+insert.length-(insert.endsWith('()')||insert.endsWith('{}')?1:0);}
+ else if(key==='⌫'){const [a,b]=backwardDeletionRange(value,start,end);next=value.slice(0,a)+value.slice(b);pos=a;}
+ else {const a=start,insert=key;next=value.slice(0,a)+insert+value.slice(end);pos=key==='log(,2)'?a+4:a+insert.length-(insert.endsWith('()')||insert.endsWith('{}')?1:0);}
  if(next.length>max)return false;mountInputPosition(input);input.value=next;input.focus({preventScroll:true});input.setSelectionRange?.(pos,pos);updateInputPosition(input,true);return true;
 }

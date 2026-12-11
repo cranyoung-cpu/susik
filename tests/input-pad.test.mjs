@@ -23,3 +23,20 @@ test('fixed delete erases before the caret or just the selected range without ch
  pressInputKey(f,'sqrt()');pressInputKey(f,'9');assert.equal(f.value,'sqrt(9)');
  f.setSelectionRange(f.value.length,f.value.length);pressInputKey(f,'^()');pressInputKey(f,'2');assert.equal(f.value,'sqrt(9)^(2)');
 });
+
+test('fixed delete removes a whole supplementary math symbol at every intersecting boundary',()=>{
+ for(const [start,end] of [[2,2],[1,1],[0,1],[1,2],[0,2]]) {
+  const f={value:'𝑥+1',selectionStart:start,selectionEnd:end,focus(){},setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b;}};
+  assert.equal(pressInputKey(f,'⌫'),true);
+  assert.equal(f.value,'+1',`${start}:${end}`);
+  assert.equal(f.selectionStart,0);
+  assert.equal(f.selectionEnd,0);
+ }
+});
+
+test('fixed delete still removes one character in function tokens',()=>{
+ const f={value:'sin()+1',selectionStart:3,selectionEnd:3,focus(){},setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b;}};
+ pressInputKey(f,'⌫');
+ assert.equal(f.value,'si()+1');
+ assert.equal(f.selectionStart,2);
+});
