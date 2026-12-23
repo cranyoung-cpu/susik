@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {inputPad,pressInputKey} from '../dist/input-pad.js';
+import {inputPad,pressInputKey,navigateInputPadTabs,preservePadTabFocus} from '../dist/input-pad.js';
 
 test('every keypad tab keeps exactly one copy of common operations in the same right-hand order',()=>{
  const expected=['⌫','AC','/','*','-','+','sqrt()','^()','±','='];
@@ -39,4 +39,27 @@ test('fixed delete still removes one character in function tokens',()=>{
  pressInputKey(f,'⌫');
  assert.equal(f.value,'si()+1');
  assert.equal(f.selectionStart,2);
+});
+
+test('keyboard keypad selector has a single tab stop and links its variable panel',()=>{
+ for(const prefix of ['work','board','practice','adv','balance','direct'])for(const selected of ['number','symbol']){
+  const {document}=parseHTML(inputPad(prefix,selected,true));
+  const tabs=[...document.querySelectorAll('[role="tab"]')];
+  assert.equal(tabs.filter(tab=>tab.getAttribute('tabindex')==='0').length,1);
+  const current=tabs.find(tab=>tab.getAttribute('aria-selected')==='true');
+  assert.equal(current.getAttribute('tabindex'),'0');
+  assert.equal(current.id,prefix+'-pad-tab-'+selected);
+  assert.equal(document.getElementById(current.getAttribute('aria-controls')).getAttribute('aria-labelledby'),current.id);
+ }
+});
+test('keypad arrow navigation wraps, home/end work, and ignores modified/non-tab keys',()=>{
+ const {document}=parseHTML(inputPad('work','number',true));
+ const tabs=[...document.querySelectorAll('[role="tab"]')];let focused,clicked,prevented;
+ tabs.forEach(tab=>{tab.focus=()=>{focused=tab.id;};tab.click=()=>{clicked=tab.id;};});
+ for(const [index,key,dest] of [[0,'ArrowLeft',2],[2,'ArrowRight',0],[1,'Home',0],[0,'End',2]]){
+  prevented=false;assert.equal(navigateInputPadTabs({target:tabs[index],key,preventDefault(){prevented=true;},stopPropagation(){}}),true);
+  assert(prevented);assert.equal(focused,tabs[dest].id);assert.equal(clicked,tabs[dest].id);
+ }
+ assert.equal(navigateInputPadTabs({target:tabs[0],key:'ArrowRight',shiftKey:true}),false);
+ assert.equal(navigateInputPadTabs({target:document.querySelector('[data-work-key]'),key:'ArrowRight'}),false);
 });

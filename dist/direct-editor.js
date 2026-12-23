@@ -1,7 +1,7 @@
 import {indexedSymbolLatex} from './math-symbols.js';
 import {tidyMath} from './expression-format.js';
 import {powerFormDirectTerm} from './power-forms.js';
-import {inputPad,pressInputKey} from './input-pad.js';
+import {inputPad,pressInputKey,preservePadTabFocus} from './input-pad.js';
 import {mountInputPosition} from './input-position.js';
 import {directChoices} from './direct-choices.js';
 import {equationParts,parseCalculation} from './calculation.js';
@@ -181,7 +181,7 @@ export function createDirectEditor({onApply,onPreview,onUndo,onReset,onPrevious,
   if(b.hasAttribute('data-direct-open-input')){onInput?.();return;}
   if(b.hasAttribute('data-direct-exit')){state.selected=[];if(state.scopes.length)goScope(state.scopes.length-1);else draw();return;}
   if(b.hasAttribute('data-direct-choice')){state.param=b.dataset.directChoice;draw();return;}
-  if(b.hasAttribute('data-direct-pad-tab')){const f=$('[data-direct-input]'),a=f?.selectionStart,z=f?.selectionEnd;state.padTab=b.dataset.directPadTab;const pad=$('.direct-manual-calculator .input-pad');if(pad)pad.outerHTML=inputPad('direct',state.padTab);f?.focus();f?.setSelectionRange?.(a,z);resize();return;}
+  if(b.hasAttribute('data-direct-pad-tab')){const f=$('[data-direct-input]'),a=f?.selectionStart,z=f?.selectionEnd,d=f?.selectionDirection;state.padTab=b.dataset.directPadTab;const pad=$('.direct-manual-calculator .input-pad');const focused=preservePadTabFocus(b,()=>{if(pad)pad.outerHTML=inputPad('direct',state.padTab);});if(!focused)f?.focus();f?.setSelectionRange?.(a,z,d);resize();return;}
   if(b.hasAttribute('data-direct-swap-parts')){try{const z=monomialTerm(state.info.terms[state.selected[0]].raw).value,a=complex(state.param);state.param=(state.mode==='sum'?z.add(a.neg()):z.mul(a.inv())).toString();draw();}catch{}return;}
   if(b.hasAttribute('data-direct-scope')){
    if(b.hasAttribute('data-term-side'))selectSide(+b.dataset.termSide);

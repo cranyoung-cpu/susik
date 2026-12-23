@@ -8,8 +8,27 @@ const label={'_{}':'aₙ','*':'×','/':'÷','^2':'x²','^':'xʸ','^()':'xʸ','pi
 export function inputPad(prefix,tab='number',functions=false){
  const tabs=[['number','숫자'],['symbol','문자·기호'],...(functions?[['function','함수']]:[])];
  const button=k=>`<button type="button" data-${prefix}-key="${esc(k)}" class="${/^[0-9.]$/.test(k)?'digit':'+-*/='.includes(k)?'operator':'utility'}" aria-label="${esc({'⌫':'한 글자 또는 선택 영역 지우기','←':'커서 왼쪽','→':'커서 오른쪽','<':'작다 <','≤':'작거나 같다 ≤','>':'크다 >','≥':'크거나 같다 ≥','AC':'모두 지우기','±':'부호 바꾸기','sqrt()':'제곱근','^()':'거듭제곱','_{}':'아래첨자'}[k]||label[k]||k)}">${k==='⌫'?'<span aria-hidden="true">⌫</span><small>지우기</small>':esc(label[k]||k)}</button>`;
- return `<div class="input-pad"><div class="input-pad-tabs" role="tablist" aria-label="계산기 입력 종류">${tabs.map(([id,name])=>`<button type="button" role="tab" data-${prefix}-pad-tab="${id}" aria-selected="${tab===id}">${name}</button>`).join('')}</div><div class="input-pad-grid" aria-label="계산기 버튼"><div class="input-pad-variable" aria-label="${esc(tabs.find(([id])=>id===tab)?.[1]||'숫자')} 입력">${[...(rows[tab]||rows.number),...(prefix==='work'&&tab==='symbol'?['<','≤','>','≥']:[])].map(button).join('')}</div><div class="input-pad-fixed" aria-label="기본 연산과 지우기">${fixed.map(button).join('')}</div></div></div>`;
+ return `<div class="input-pad"><div class="input-pad-tabs" role="tablist" aria-label="계산기 입력 종류">${tabs.map(([id,name])=>`<button type="button" role="tab" id="${prefix}-pad-tab-${id}" data-${prefix}-pad-tab="${id}" aria-controls="${prefix}-pad-panel" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}">${name}</button>`).join('')}</div><div class="input-pad-grid" aria-label="계산기 버튼"><div class="input-pad-variable" role="tabpanel" id="${prefix}-pad-panel" aria-labelledby="${prefix}-pad-tab-${tab}">${[...(rows[tab]||rows.number),...(prefix==='work'&&tab==='symbol'?['<','≤','>','≥']:[])].map(button).join('')}</div><div class="input-pad-fixed" aria-label="기본 연산과 지우기">${fixed.map(button).join('')}</div></div></div>`;
 }
+
+// Only a focused tab consumes navigation keys. Pointer taps leave the input
+// focus and selection alone; activation is still routed through existing clicks.
+export function navigateInputPadTabs(event){
+ if(event.isComposing||event.keyCode===229||event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return false;
+ const tab=event.target.closest?.('.input-pad-tabs [role="tab"]');
+ if(!tab)return false;
+ const tabs=[...tab.parentElement.querySelectorAll('[role="tab"]')],index=tabs.indexOf(tab);
+ const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowLeft'?-1:1)+tabs.length)%tabs.length;
+ event.preventDefault();event.stopPropagation();
+ tabs[next].focus({preventScroll:true});tabs[next].click();return true;
+}
+export function preservePadTabFocus(button,replace){
+ const focused=button.ownerDocument.activeElement===button,id=button.id;
+ replace();
+ if(focused)button.ownerDocument.getElementById(id)?.focus({preventScroll:true});
+ return focused;
+}
+
 export function setInputKeyboard(input,system=false,touch=false){
  input.setAttribute('inputmode',system?'text':'none');
  // Read-only touch input also suppresses keyboards that ignore inputmode=none.

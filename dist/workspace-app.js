@@ -11,7 +11,7 @@ import {originSnapshot,solutionOrigin} from './workspace-origin.js';
 import {tidyMath} from './expression-format.js';
 import * as MathLive from './vendor/mathlive-ssr.min.mjs';
 import {createDirectEditor,directMath,mathInput} from './direct-editor.js';
-import {inputPad,pressInputKey,setInputKeyboard} from './input-pad.js';
+import {inputPad,pressInputKey,setInputKeyboard,navigateInputPadTabs,preservePadTabFocus} from './input-pad.js';
 import {mountBracketHighlight} from './input-brackets.js';
 import {mountInputPosition,updateInputPosition} from './input-position.js';
 import {mountInputHistory} from './input-history.js';
@@ -740,6 +740,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)storageCurrent();});
 app.addEventListener('toggle',e=>{if(e.target.matches('[data-practice-hint],[data-practice-solution]')&&e.target.closest('[data-work-task]'))measureTask();},true);
 app.addEventListener('click',e=>{const button=e.target.closest('button');if(button&&!button.closest('[data-work-task]'))taskTrigger=focusTarget(button);},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&!task?.inputHistory?.composing&&$('[data-work-task]')&&!$('[data-work-task]').hidden){e.preventDefault();e.stopPropagation();closeTask();}},true);
+app.addEventListener('keydown',navigateInputPadTabs);
 app.addEventListener('pointerdown',e=>{if(e.target.matches('[data-work-expression],[data-board-condition],[data-board-definition],[data-practice-answer]')&&e.pointerType==='touch'&&!task?.systemKeyboard)setInputKeyboard(e.target,false,true);if(e.target.closest('[data-adv-key],[data-adv-pad-tab],[data-adv-field-move],[data-work-key],[data-work-pad-tab],[data-work-keyboard],[data-input-undo],[data-input-redo],[data-board-key],[data-board-pad-tab],[data-board-keyboard],[data-practice-key],[data-practice-pad-tab],[data-practice-keyboard],[data-balance-key],[data-balance-pad-tab]'))e.preventDefault();});
 app.addEventListener('input',e=>{if(e.target.matches('[data-board-condition],[data-board-definition],[data-board-domain],[data-board-meaning]')){previewContextBoard();return;}if(e.target.matches('[data-logic-field],[data-logic-variable]')){if(e.target.matches('[data-logic-variable]'))$('[data-logic-binding-guide]').textContent='변수 표기를 바꿨습니다. 명제·자연어 뜻은 그대로입니다. 결속 범위를 직접 확인하세요. theta와 θ는 같은 변수입니다.';previewLogic();return;}if(e.target.matches('[data-practice-answer]')){previewPracticeAnswer();return;}if(e.target.matches('[data-adv-input]')&&task?.kind==='advanced'){updateAdvanced(task.entry,e.target.dataset.advInput,e.target.value);refreshCalculusVariables();error('');return;}if(e.target.matches('[data-balance-input]')){task.operand=e.target.value;task.operandPicks=[];clearTimeout(taskTimer);taskTimer=setTimeout(()=>{if(task?.kind==='balance')previewBalance();},100);return;}if(!e.target.matches('[data-work-expression]'))return;queuePreview();});
 function previewInput(){if(task?.kind!=='input'||task.inputHistory?.composing)return;const field=$('[data-work-expression]'),raw=field.value;field.setAttribute('aria-invalid','false');try{const p=parseWorkspaceFormula(raw);$('[data-input-preview]').innerHTML=directMath(p.value)+(hasInequality(raw)?`<p class="work-tip">${REAL_INEQUALITY_SCOPE}인 범위의 단일 부등식입니다. 양변 조작의 적용 조건을 확인하세요.</p>`:'');$('[data-input-save]').disabled=false;error('');}catch(err){$('[data-input-preview]').textContent='';$('[data-input-save]').disabled=true;field.setAttribute('aria-invalid',String(Boolean(raw.trim())));error(inputFeedback(raw,err));}task.updateBrackets?.();updateInputPosition(field,true);persistPracticeDraft();measureTask();}
@@ -760,7 +761,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-board-fix'))focusBoardIssue();
  if(b.hasAttribute('data-board-keyboard'))toggleBoardKeyboard();
  if(b.hasAttribute('data-board-key')){pressInputKey(boardField(),b.dataset.boardKey,task.mode==='condition'?1000:600);previewContextBoard();}
- if(b.hasAttribute('data-board-pad-tab')){task.tab=b.dataset.boardPadTab;$('[data-board-pad]').innerHTML=inputPad('board',task.tab,true);measureTask();}
+ if(b.hasAttribute('data-board-pad-tab')){task.tab=b.dataset.boardPadTab;preservePadTabFocus(b,()=>{$('[data-board-pad]').innerHTML=inputPad('board',task.tab,true);});measureTask();}
  if(b.hasAttribute('data-board-save'))saveContextBoard();
  if(b.hasAttribute('data-board-logic-open'))openBoardLogic();
  if(b.hasAttribute('data-board-logic-edit'))openBoardLogic(+b.dataset.boardLogicEdit);
@@ -790,7 +791,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-practice-open'))openPracticeAnswer();
  if(b.hasAttribute('data-practice-keyboard'))togglePracticeKeyboard();
  if(b.hasAttribute('data-practice-key')){const f=$('[data-practice-answer]');pressInputKey(f,b.dataset.practiceKey,600);previewPracticeAnswer();}
- if(b.hasAttribute('data-practice-pad-tab')){$('[data-practice-pad]').innerHTML=inputPad('practice',b.dataset.practicePadTab,true);measureTask();}
+ if(b.hasAttribute('data-practice-pad-tab')){preservePadTabFocus(b,()=>{$('[data-practice-pad]').innerHTML=inputPad('practice',b.dataset.practicePadTab,true);});measureTask();}
  if(b.hasAttribute('data-practice-check')){const r=current(),p=PRACTICE_PROBLEMS.find(p=>p.id===r.practiceId),answer=$('[data-practice-answer]').value,result=checkPractice(p,answer),old=[r.practiceAnswer,r.practiceFeedback];checkpoint();r.practiceAnswer=answer;r.practiceFeedback=result;if(!save()){[r.practiceAnswer,r.practiceFeedback]=old;history.pop();throw Error('답과 확인 결과를 저장하지 못했습니다.');}error('');previewPracticeAnswer();renderPractice();renderPracticeProgress();$('[data-history-undo]').disabled=!history.length;}
  if(b.hasAttribute('data-storage-load')){loadLatestWorkspace();return;}
  if(b.hasAttribute('data-save-retry'))save();
@@ -807,7 +808,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-adv-option'))return;
  if(b.hasAttribute('data-adv-example'))advancedExample();
  if(b.hasAttribute('data-adv-calculate'))calculateAdvanced();
- if(b.hasAttribute('data-adv-pad-tab')){task.tab=b.dataset.advPadTab;$('[data-adv-pad]').innerHTML=inputPad('adv',task.tab,task.entry.type==='calculus');measureTask();}
+ if(b.hasAttribute('data-adv-pad-tab')){task.tab=b.dataset.advPadTab;preservePadTabFocus(b,()=>{$('[data-adv-pad]').innerHTML=inputPad('adv',task.tab,task.entry.type==='calculus');});measureTask();}
  if(b.hasAttribute('data-adv-key')){const fields=[...app.querySelectorAll('[data-adv-input]')],f=fields.find(f=>f.dataset.advInput===task.focus)||fields[0];if(f){pressInputKey(f,b.dataset.advKey,500);updateAdvanced(task.entry,f.dataset.advInput,f.value);refreshCalculusVariables();error('');}}
  if(b.hasAttribute('data-adv-field-move')){const fields=[...app.querySelectorAll('[data-adv-input]')],index=fields.findIndex(f=>f.dataset.advInput===task.focus),next=fields[Math.max(0,Math.min(fields.length-1,index+Number(b.dataset.advFieldMove)))];focusAdvanced(next);}
  if(b.hasAttribute('data-adv-import')){const raw=$('[data-adv-paste]').value;if(b.dataset.advImport==='equations'){const rows=raw.split(/\n|;/).map(s=>s.trim()).filter(Boolean);if(rows.length<2||rows.length>4)throw Error('등식을 2~4줄 붙여넣으세요.');task.entry.equations=rows;}else task.entry[b.dataset.advImport]=importMatrix(raw);drawAdvanced();}
@@ -828,7 +829,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-balance-value')){task.operand=b.dataset.balanceValue;task.operandPicks=[];drawBalance();}
  if(b.hasAttribute('data-balance-suggest')){const s=task.suggestions[+b.dataset.balanceSuggest];task.mode=s.operation;task.operand=s.operand;task.operandPicks=[];drawBalance();}
  if(b.hasAttribute('data-balance-manual')){task.manual=!task.manual;drawBalance();const f=$('[data-balance-input]');f?.focus();f?.setSelectionRange?.(0,f.value.length);}
- if(b.hasAttribute('data-balance-pad-tab')){task.tab=b.dataset.balancePadTab;$('[data-balance-pad]').innerHTML=inputPad('balance',task.tab);measureTask();}
+ if(b.hasAttribute('data-balance-pad-tab')){task.tab=b.dataset.balancePadTab;preservePadTabFocus(b,()=>{$('[data-balance-pad]').innerHTML=inputPad('balance',task.tab);});measureTask();}
  if(b.hasAttribute('data-balance-key')){const f=$('[data-balance-input]');pressInputKey(f,b.dataset.balanceKey,160);task.operand=f.value;task.operandPicks=[];previewBalance();}
  if(b.hasAttribute('data-balance-side')){task.side=+b.dataset.balanceSide;task.selected=[];drawBalance();}
  if(b.hasAttribute('data-balance-term')){const i=+b.dataset.balanceTerm;task.selected=task.selected.includes(i)?task.selected.filter(v=>v!==i):[...task.selected,i];drawBalance();}
@@ -852,7 +853,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-task-close'))closeTask();
  if(b.hasAttribute('data-task-fold')){if(b.hasAttribute('data-show-bindings'))peekCurrentBindings();else foldTask();}
  if(b.hasAttribute('data-work-keyboard'))toggleExpressionKeyboard();
- if(b.hasAttribute('data-work-pad-tab')){task.tab=b.dataset.workPadTab;$('[data-work-pad]').innerHTML=inputPad('work',task.tab,true);persistPracticeDraft();measureTask();}
+ if(b.hasAttribute('data-work-pad-tab')){task.tab=b.dataset.workPadTab;preservePadTabFocus(b,()=>{$('[data-work-pad]').innerHTML=inputPad('work',task.tab,true);});persistPracticeDraft();measureTask();}
  if(b.hasAttribute('data-input-undo'))task.inputHistory.undo();
  if(b.hasAttribute('data-input-redo'))task.inputHistory.redo();
  if(b.hasAttribute('data-work-key'))task.inputHistory.edit(()=>pressInputKey($('[data-work-expression]'),b.dataset.workKey));
