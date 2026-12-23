@@ -353,8 +353,9 @@ function changeLogicMethod(){
 function previewPracticeAnswer(){
  if(task?.kind!=='practice')return;task.answer=$('[data-practice-answer]').value;
  const row=current(),stale=practiceNeedsReview(row.practiceFeedback),feedback=!stale&&task.answer===(row.practiceAnswer||'')?row.practiceFeedback:null,el=$('[data-practice-feedback]');
- el.textContent=feedback?.message||(task.answer.trim()?`아직 확인하지 않은 답입니다. ${stale?'다시 확인':'답 확인'}을 눌러 주세요.`:'답을 먼저 입력하세요.');el.dataset.status=feedback?.status||'unverified';el.dataset.reason=feedback?.reason||(!feedback?'unchecked':'');
- $('[data-practice-review-container]').innerHTML=practiceReviewNotice(row);
+ const message=feedback?.message||(task.answer.trim()?`아직 확인하지 않은 답입니다. ${stale?'다시 확인':'답 확인'}을 눌러 주세요.`:'답을 먼저 입력하세요.'),status=feedback?.status||'unverified',reason=feedback?.reason||(!feedback?'unchecked':'');
+ if(el.textContent!==message)el.textContent=message;if(el.dataset.status!==status)el.dataset.status=status;if(el.dataset.reason!==reason)el.dataset.reason=reason;
+ const review=$('[data-practice-review-container]'),markup=practiceReviewNotice(row);if(review.practiceReviewMarkup!==markup){review.innerHTML=markup;review.practiceReviewMarkup=markup;}
  const check=$('[data-practice-check]'),next=$('.work-task-navigation [data-practice-next]'),complete=feedback?.status==='correct'&&hasCurrentCorrectAnswer(row);
  check.textContent=stale?'다시 확인':'답 확인';check.disabled=!task.answer.trim();check.hidden=Boolean(complete);next.hidden=!complete;
  if(complete&&document.activeElement===check)next.focus({preventScroll:true});measureTask();

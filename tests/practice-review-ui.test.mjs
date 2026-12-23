@@ -93,3 +93,15 @@ test('blank answers cannot replace a stored practice judgement; zero can still b
  h.input('[data-practice-answer]','0');assert.equal(h.$('[data-practice-check]').disabled,false);h.click('[data-practice-check]');assert.equal(h.data().rows[0].practiceAnswer,'0');
  h.input('[data-practice-answer]','1');h.click('[data-practice-check]');assert.equal(h.data().rows[0].practiceFeedback.status,'correct');
 });
+
+test('old judgement disclosure stays open while editing, but updates on explicit check',async()=>{
+ const h=await setup(notebook('older')),before=h.data();h.click('[data-practice-open]');
+ const review=h.$('[data-practice-review-container]'),record=h.$('[data-practice-review] details'),feedback=h.$('[data-practice-feedback]');
+ record.setAttribute('open','');h.input('[data-practice-answer]','');
+ assert.equal(h.$('[data-practice-review] details'),record);assert(record.hasAttribute('open'));assert.equal(h.$('[data-practice-check]').disabled,true);assert.deepEqual(h.data(),before);
+ h.input('[data-practice-answer]','1');const notice=feedback.firstChild;h.input('[data-practice-answer]','2');
+ assert.equal(feedback.firstChild,notice);assert.equal(h.$('[data-practice-review] details'),record);assert(record.hasAttribute('open'));assert.deepEqual(h.data(),before);
+ h.click('[data-task-close]');assert.deepEqual(h.data(),before);h.click('[data-practice-open]');h.input('[data-practice-answer]','1');h.click('[data-practice-check]');
+ assert.equal(h.document.querySelector('[data-practice-review-container] details'),null);assert.equal(h.data().rows[0].practiceFeedback.status,'correct');
+ h.click('[data-task-close]');h.click('[data-history-undo]');assert.deepEqual(h.data(),before);h.click('[data-practice-open]');assert(h.$('[data-practice-review-container] details'));
+});
