@@ -224,7 +224,7 @@ test('prior-row deletion leaves row-bound note, line and answer drafts open unti
  }
 });
 test('checking a practice answer refreshes the history undo button without replacing the answer input',async()=>{
- const book=notebook();book.rows[1]={value:'2x^2-16x+14=0',title:'직접 입력',practiceId:'roots-1'};const h=await setup(book,true),before=h.data();h.click('[data-practice-open]');const f=h.$('[data-practice-answer]');f.value='1,7';assert(h.$('[data-history-undo]').disabled);h.click('[data-practice-check]');assert(!h.$('[data-history-undo]').disabled);assert.equal(h.$('[data-practice-answer]'),f);assert(f.hasAttribute('readonly'));assert.equal(h.data().rows[1].practiceFeedback.status,'correct');h.click('[data-task-close]');h.click('[data-history-undo]');assert.deepEqual(h.data(),before);
+ const book=notebook();book.rows[1]={value:'2x^2-16x+14=0',title:'직접 입력',practiceId:'roots-1'};const h=await setup(book,true),before=h.data();h.click('[data-practice-open]');const f=h.$('[data-practice-answer]');f.value='1,7';f.dispatchEvent(new h.window.Event('input',{bubbles:true}));assert(h.$('[data-history-undo]').disabled);h.click('[data-practice-check]');assert(!h.$('[data-history-undo]').disabled);assert.equal(h.$('[data-practice-answer]'),f);assert(f.hasAttribute('readonly'));assert.equal(h.data().rows[1].practiceFeedback.status,'correct');h.click('[data-task-close]');h.click('[data-history-undo]');assert.deepEqual(h.data(),before);
 });
 
 for(const touch of [false,true])test(`formula draft undo restores AC, paste and replacement selections without worksheet writes (touch=${touch})`,async()=>{

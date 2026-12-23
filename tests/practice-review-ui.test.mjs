@@ -81,3 +81,15 @@ test('every practice shows its answer format and the function-checking limit bef
   h.input('[data-practice-answer]',p.id==='log-1'?'log(8,2)':'sqrt(16384)');assert.equal(h.$('[data-practice-feedback]').dataset.reason,'unchecked');h.click('[data-practice-check]');assert.equal(h.data().rows[0].practiceFeedback.status,'unverified');assert.equal(h.data().rows[0].practiceFeedback.reason,'unsupported');assert.match(h.$('[data-practice-feedback]').textContent,/자동 확인 범위 밖/);
  }
 });
+
+test('blank answers cannot replace a stored practice judgement; zero can still be checked',async()=>{
+ const book=notebook();book.rows[0].practiceAnswer='1';book.rows[0].practiceFeedback=checkPractice(problem,'1');
+ const h=await setup(book),before=h.data();h.click('[data-practice-open]');
+ for(const value of ['', '   ']){
+  h.input('[data-practice-answer]',value);assert.equal(h.$('[data-practice-check]').disabled,true);
+  assert.match(h.$('[data-practice-feedback]').textContent,/답을 먼저 입력/);
+  h.$('[data-practice-check]').disabled=false;h.click('[data-practice-check]');assert.deepEqual(h.data(),before);assert.equal(h.$('[data-practice-check]').disabled,true);
+ }
+ h.input('[data-practice-answer]','0');assert.equal(h.$('[data-practice-check]').disabled,false);h.click('[data-practice-check]');assert.equal(h.data().rows[0].practiceAnswer,'0');
+ h.input('[data-practice-answer]','1');h.click('[data-practice-check]');assert.equal(h.data().rows[0].practiceFeedback.status,'correct');
+});
