@@ -47,3 +47,15 @@ test('unsupported calculation explains recovery paths without accepting or rewri
   assert.throws(()=>parseWorkspaceFormula(raw,math));
  }
 });
+
+test('empty inverse trigonometric functions explain the original alias and argument location',()=>{
+ for(const name of ['arcsin','arccos','arctan','asin','acos','atan']){
+  const raw='2+'+name+'( )';
+  let failure;try{parseWorkspaceFormula(raw,math);}catch(err){failure=err;}
+  assert(failure,raw);
+  const feedback=inputFeedback(raw,failure);
+  assert(feedback.includes(`${raw.indexOf('(')+1}번째 글자부터 ${name}의 괄호 안이 비어 있습니다.`),raw);
+  assert(feedback.includes(`예: ${name}(x+1).`),raw);
+  assert.doesNotThrow(()=>parseWorkspaceFormula('2+'+name+'(0)',math));
+ }
+});
