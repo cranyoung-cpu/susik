@@ -21,7 +21,9 @@ test('auxiliary sheets and advanced templates keep main history, keypad state, e
  allowExample=true;change('[data-adv-option="aRows"]','2');assert.equal(exampleConfirmations,resizeBefore+2);
  change('[data-adv-option="aRows"]','3');assert.equal($('[data-adv-input="a.2.0"]').value,'0');change('[data-adv-option="aRows"]','2');assert.equal(exampleConfirmations,resizeBefore+2);
 
- click('[data-adv-key="2"]');assert.equal($('[data-adv-input="a.0.0"]').value,'2','keypad replaces the selected cell');click('[data-adv-field-move="1"]');assert.match($('[data-adv-focused]').textContent,/1행 2열/);
+ assert($('[data-adv-field-move="-1"]').disabled);assert(!$('[data-adv-field-move="1"]').disabled);
+ const first=$('[data-adv-input="a.0.0"]');first.setSelectionRange(1,1);const prev=$('[data-adv-field-move="-1"]');prev.dispatchEvent(new window.Event('click',{bubbles:true}));assert.equal(first.selectionStart,1);assert.equal(first.selectionEnd,1);assert.equal(storage.get(key),resizeStorage);
+ click('[data-adv-key="2"]');assert.equal($('[data-adv-input="a.0.0"]').value,'12','keypad inserts at preserved selection');click('[data-adv-field-move="1"]');assert.match($('[data-adv-focused]').textContent,/1행 2열/);
  click('[data-adv-example]');click('[data-adv-calculate]');assert.equal(sheet().entry.type,'matrix');assert.deepEqual(current().matrix,[['-2','1'],['3/2','-1/2']]);assert($('.work-structured-dock'));assert(data().rows.length===1);
  click('[data-structured-nav="-1"]');assert(current().displayLatex);click('[data-advanced-edit]');const field=$('[data-adv-input="a.0.0"]');input('[data-adv-input="a.0.0"]','7');click('[data-task-fold]');assert($('[data-work-task]').hidden);click('[data-structured-resume]');assert(!$('[data-work-task]').hidden);assert.equal($('[data-adv-input="a.0.0"]'),field);assert.equal(field.value,'7');click('[data-task-close]');
  click('[data-copy-menu]');click('[data-copy-format="latex"]');await Promise.resolve();assert.match(copied.at(-1),/begin\{array\}/);click('[data-task-close]');

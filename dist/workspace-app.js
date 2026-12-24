@@ -161,7 +161,8 @@ function openAdvanced(type,entry,expressionDraft=null){
  const seed=!current().displayLatex&&selectionView?.selected?.length?editor.transformContext().raw:current().displayLatex?'':current().value;
  task={kind:'advanced',entry:entry||advancedDrafts[type]||defaultAdvanced(type,seed),expressionDraft,tab:'number',focus:null};drawAdvanced();
 }
-function focusAdvanced(f){if(!f)return;task.focus=f.dataset.advInput;f.focus();f.setSelectionRange?.(0,f.value.length);f.scrollIntoView?.({block:'nearest'});const label=$('[data-adv-focused]');if(label)label.textContent=f.getAttribute('aria-label');}
+function syncAdvancedFieldNav(f){const fields=[...app.querySelectorAll('[data-adv-input]')],index=fields.indexOf(f);const previous=$('[data-adv-field-move="-1"]'),next=$('[data-adv-field-move="1"]');if(previous)previous.disabled=index<=0;if(next)next.disabled=index<0||index>=fields.length-1;const label=$('[data-adv-focused]');if(label)label.textContent=f.getAttribute('aria-label');}
+function focusAdvanced(f){if(!f)return;task.focus=f.dataset.advInput;f.focus();f.setSelectionRange?.(0,f.value.length);f.scrollIntoView?.({block:'nearest'});syncAdvancedFieldNav(f);}
 function refreshCalculusVariables(){
  if(task?.entry?.type!=='calculus')return;
  const field=$('[data-adv-option="variable"]');if(!field)return;
@@ -793,7 +794,7 @@ app.addEventListener('pointerdown',e=>{if(e.target.matches('[data-work-expressio
 app.addEventListener('input',e=>{if(e.target.matches('[data-board-condition],[data-board-definition],[data-board-domain],[data-board-meaning]')){previewContextBoard();return;}if(e.target.matches('[data-logic-field],[data-logic-variable]')){if(e.target.matches('[data-logic-variable]'))$('[data-logic-binding-guide]').textContent='변수 표기를 바꿨습니다. 명제·자연어 뜻은 그대로입니다. 결속 범위를 직접 확인하세요. theta와 θ는 같은 변수입니다.';previewLogic();return;}if(e.target.matches('[data-practice-answer]')){previewPracticeAnswer();return;}if(e.target.matches('[data-adv-input]')&&task?.kind==='advanced'){updateAdvanced(task.entry,e.target.dataset.advInput,e.target.value);refreshCalculusVariables();error('');return;}if(e.target.matches('[data-balance-input]')){task.operand=e.target.value;task.operandPicks=[];clearTimeout(taskTimer);taskTimer=setTimeout(()=>{if(task?.kind==='balance')previewBalance();},100);return;}if(!e.target.matches('[data-work-expression]'))return;queuePreview();});
 function previewInput(){if(task?.kind!=='input'||task.inputHistory?.composing)return;const field=$('[data-work-expression]'),raw=field.value;field.setAttribute('aria-invalid','false');try{const p=parseWorkspaceFormula(raw);$('[data-input-preview]').innerHTML=directMath(p.value)+(hasInequality(raw)?`<p class="work-tip">${REAL_INEQUALITY_SCOPE}인 범위의 단일 부등식입니다. 양변 조작의 적용 조건을 확인하세요.</p>`:'');$('[data-input-save]').disabled=false;error('');}catch(err){$('[data-input-preview]').textContent='';$('[data-input-save]').disabled=true;field.setAttribute('aria-invalid',String(Boolean(raw.trim())));error(inputFeedback(raw,err));}task.updateBrackets?.();updateInputPosition(field,true);persistPracticeDraft();measureTask();}
 function queuePreview(){clearTimeout(taskTimer);if(!task?.inputHistory?.composing)taskTimer=setTimeout(previewInput,120);}
-app.addEventListener('focusin',e=>{if(e.target.matches('[data-adv-input]')&&task?.kind==='advanced'){task.focus=e.target.dataset.advInput;const label=$('[data-adv-focused]');if(label)label.textContent=e.target.getAttribute('aria-label');}});
+app.addEventListener('focusin',e=>{if(e.target.matches('[data-adv-input]')&&task?.kind==='advanced'){task.focus=e.target.dataset.advInput;syncAdvancedFieldNav(e.target);}});
 app.addEventListener('change',e=>{if(e.target.matches('[data-backup-file]'))readBackupFile(e.target.files?.[0]);});
 app.addEventListener('change',e=>{if(e.target.matches('[data-png-option]'))changePngOptions();});
 // A confirming double click must not activate a different button after the task disappears.
@@ -858,7 +859,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-adv-calculate'))calculateAdvanced();
  if(b.hasAttribute('data-adv-pad-tab')){task.tab=b.dataset.advPadTab;preservePadTabFocus(b,()=>{$('[data-adv-pad]').innerHTML=inputPad('adv',task.tab,task.entry.type==='calculus');});measureTask();}
  if(b.hasAttribute('data-adv-key')){const fields=[...app.querySelectorAll('[data-adv-input]')],f=fields.find(f=>f.dataset.advInput===task.focus)||fields[0];if(f){pressInputKey(f,b.dataset.advKey,500);updateAdvanced(task.entry,f.dataset.advInput,f.value);refreshCalculusVariables();error('');}}
- if(b.hasAttribute('data-adv-field-move')){const fields=[...app.querySelectorAll('[data-adv-input]')],index=fields.findIndex(f=>f.dataset.advInput===task.focus),next=fields[Math.max(0,Math.min(fields.length-1,index+Number(b.dataset.advFieldMove)))];focusAdvanced(next);}
+ if(b.hasAttribute('data-adv-field-move')){const fields=[...app.querySelectorAll('[data-adv-input]')],index=fields.findIndex(f=>f.dataset.advInput===task.focus),next=index<0?null:fields[index+Number(b.dataset.advFieldMove)];if(next&&next!==fields[index])focusAdvanced(next);}
  if(b.hasAttribute('data-adv-import'))importAdvanced(b);
  if(b.hasAttribute('data-sheet'))switchSheet(b.dataset.sheet,b.matches('.work-sheets [role=tab]')&&e.detail===0&&document.activeElement===b);
  if(b.hasAttribute('data-free-input')&&!preserveWritingTask())openInput('free');
