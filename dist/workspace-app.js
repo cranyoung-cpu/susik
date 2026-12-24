@@ -861,7 +861,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-backup-open'))openBackup();
  if(b.hasAttribute('data-backup-restore'))restoreBackup();
  if(b.hasAttribute('data-backup-undo'))undo();
- if(b.hasAttribute('data-input-type')){if(!excludePracticeDraft())return;const type=b.dataset.inputType,draft=task?.kind==='input'?captureInputDraft():task?.expressionDraft;if(task?.kind==='advanced')advancedDrafts[task.entry.type]=task.entry;if(type==='expression')openInput(draft?.mode||'auxiliary',draft);else openAdvanced(type,undefined,draft);}
+ if(b.hasAttribute('data-input-type')){const type=b.dataset.inputType;if((task?.kind==='advanced'&&task.entry.type===type)||(task?.kind==='input'&&type==='expression'&&b.getAttribute('aria-selected')==='true'))return;if(!excludePracticeDraft())return;const draft=task?.kind==='input'?captureInputDraft():task?.expressionDraft;if(task?.kind==='advanced')advancedDrafts[task.entry.type]=task.entry;if(type==='expression')openInput(draft?.mode||'auxiliary',draft);else openAdvanced(type,undefined,draft);}
  if(b.hasAttribute('data-advanced-edit'))openAdvanced(state.entry.type,JSON.parse(JSON.stringify(state.entry)));
  if(b.hasAttribute('data-structured-nav'))navigate(+b.dataset.structuredNav);
  if(b.hasAttribute('data-structured-undo'))undo();
