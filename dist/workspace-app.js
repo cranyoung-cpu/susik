@@ -183,6 +183,10 @@ function importAdvanced(button){
  if(key==='equations'){
   next=raw.split(/\n|;/).map(s=>s.trim()).filter(Boolean);
   if(next.length<2||next.length>4)throw Error('등식을 2~4줄 붙여넣으세요.');
+  for(const [i,line] of next.entries()){
+   try{if(parseCalculation(line).nodes.length!==2)throw Error();}
+   catch{throw Error(`붙여넣은 식 ${i+1}번째: 좌변과 우변이 있는 등식을 확인해 주세요. 예: x+y=3`);}
+  }
  }else next=importMatrix(raw);
  const value=v=>String(v??'').trim();
  const loses=key==='equations'

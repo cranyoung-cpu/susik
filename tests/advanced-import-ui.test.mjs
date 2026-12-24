@@ -21,8 +21,13 @@ test('advanced paste protects meaningful destination values without disrupting t
  allowExample=false;paste('b','2');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('b'),['8','0','0','0']);allowExample=true;paste('b','2');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('b'),['2']);
  input('[data-adv-input="b.0.0"]','0');paste('b','4,5');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('b'),['4','5']);assert.deepEqual(cells('a'),['1','2','5','3','4','6']);assert.equal(storage.get(key),saved);
  click('[data-input-type="system"]');change('[data-adv-option="equationCount"]','3');input('[data-adv-input="equations.0"]','x+y=7');input('[data-adv-input="equations.1"]','x-y=5');input('[data-adv-input="equations.2"]','2x+y=11');
+ for(const [raw,line] of [['x+y\nx-y=1',1],['x+y=3\nx-y==1',2],['x+y=3\nx+(y=1',2],['x+y=3\nx-y=',2]]){
+  const [d,a]=paste('equations',raw);assert.equal(exampleConfirmations,count);assert.deepEqual(cells('equations'),['x+y=7','x-y=5','2x+y=11']);assert.equal($('details.adv-paste'),d);assert.equal($('[data-adv-paste]'),a);assert.equal(a.value,raw);assert.equal(a.selectionStart,1);assert.equal(a.selectionEnd,3);assert.match($('.work-task-error').textContent,new RegExp(line+'번째'));assert.equal(storage.get(key),saved);
+ }
  allowExample=false;const [details2,area2]=paste('equations','x+y=3\nx-y=1');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('equations'),['x+y=7','x-y=5','2x+y=11']);assert.equal($('details.adv-paste'),details2);assert.equal($('[data-adv-paste]'),area2);assert.equal(area2.value,'x+y=3\nx-y=1');
  allowExample=true;paste('equations','x+y=3\nx-y=1');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('equations'),['x+y=3','x-y=1']);
  paste('equations','x+y=3\nx-y=1');paste('equations','x+y=3');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('equations'),['x+y=3','x-y=1']);assert.match($('.work-task-error').textContent,/등식을/);
  paste('equations','x+y=3\nx-y=1\n2x+y=5');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('equations'),['x+y=3','x-y=1','2x+y=5']);assert.equal(storage.get(key),saved);
+ for(const [raw,rows] of [['x+y=3;2x+2y=6',['x+y=3','2x+2y=6']],['x+y=3\n2x+2y=7',['x+y=3','2x+2y=7']],['x^2+y=3\nx-y=1',['x^2+y=3','x-y=1']]]){paste('equations',raw);assert.deepEqual(cells('equations'),rows);}
+ assert.equal(storage.get(key),saved);
 });
