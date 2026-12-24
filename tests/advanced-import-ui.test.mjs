@@ -39,5 +39,12 @@ test('advanced paste protects meaningful destination values without disrupting t
  paste('equations','x+y=3\nx-y=1');paste('equations','x+y=3');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('equations'),['x+y=3','x-y=1']);assert.match($('.work-task-error').textContent,/등식을/);
  paste('equations','x+y=3\nx-y=1\n2x+y=5');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('equations'),['x+y=3','x-y=1','2x+y=5']);assert.equal(storage.get(key),saved);
  for(const [raw,rows] of [['x+y=3;2x+2y=6',['x+y=3','2x+2y=6']],['x+y=3\n2x+2y=7',['x+y=3','2x+2y=7']],['x^2+y=3\nx-y=1',['x^2+y=3','x-y=1']]]){paste('equations',raw);assert.deepEqual(cells('equations'),rows);}
+ for(const type of ['system','matrix']){
+  click('[data-input-type="'+type+'"]');const raw=type==='system'?'x+y=9\nx-y=7':'9,8\n7,6';
+  const first=$('[data-adv-input]');input('[data-adv-input="'+first.dataset.advInput+'"]',type==='system'?'x+y=11':'11');
+  const panel=$('details.adv-paste'),draft=$('[data-adv-paste]');panel.open=true;draft.value=raw;draft.selectionStart=1;draft.selectionEnd=3;
+  allowExample=false;const before=exampleConfirmations;click('[data-adv-example]');assert.equal(exampleConfirmations,before+1);assert.equal($('[data-adv-paste]'),draft);assert.equal(draft.value,raw);
+  allowExample=true;click('[data-adv-example]');assert.equal(exampleConfirmations,before+2);const next=$('[data-adv-paste]');assert.equal(next.value,raw);assert.equal($('details.adv-paste').open,true);assert.equal(next.selectionStart,1);assert.equal(next.selectionEnd,3);
+ }
  assert.equal(storage.get(key),saved);
 });

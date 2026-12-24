@@ -169,13 +169,15 @@ function refreshCalculusVariables(){
  field.innerHTML=calculusVariableOptions(task.entry).map(([v,label])=>`<option value="${esc(v)}"${v===task.entry.variable?' selected':''}>${esc(label)}</option>`).join('');
 }
 function drawAdvanced(optionFocus=null){const t=task,title={matrix:'행렬',calculus:'미적분',system:'일차 연립식'}[t.entry.type];showTask(title+' · 보조 계산',advancedForm(t.entry,t.tab),'<button class="primary" data-adv-calculate>계산 과정 기록</button>');const field=[...app.querySelectorAll('[data-adv-input]')].find(f=>f.dataset.advInput===t.focus)||$('[data-adv-input]'),option=optionFocus&&$('[data-adv-option="'+optionFocus+'"]');if(option&&field){t.focus=field.dataset.advInput;syncAdvancedFieldNav(field);option.focus({preventScroll:true});}else focusAdvanced(field);}
+function captureAdvancedPaste(){const paste=$('[data-adv-paste]'),details=$('details.adv-paste');return paste&&details?{raw:paste.value,open:details.open,start:paste.selectionStart,end:paste.selectionEnd,direction:paste.selectionDirection}:null;}
+function restoreAdvancedPaste(draft){if(draft){const area=$('[data-adv-paste]');$('details.adv-paste').open=draft.open;area.value=draft.raw;if(Number.isInteger(draft.start)&&Number.isInteger(draft.end)){if(area.setSelectionRange)area.setSelectionRange(draft.start,draft.end,draft.direction);else{area.selectionStart=draft.start;area.selectionEnd=draft.end;}}}}
 function advancedExample(){
  const current=task.entry,type=current.type;
  const example=type==='matrix'?{type,mode:current.mode,a:[['1','2'],['3','4']],b:[['2','0'],['1','2']]}:type==='system'?{type,variables:['x','y'],equations:['x+y=3','x-y=1']}:{...defaultAdvanced(type),mode:current.mode,expression:current.mode==='derivative'?'x^3+sin(2x)':'x^2',lower:'0',upper:'1'};
  const defaults=defaultAdvanced(type);if(type!=='system')defaults.mode=current.mode;
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  if(!same(current,defaults)&&!same(current,example)&&!window.confirm('현재 입력한 내용이 예제로 바뀝니다. 예제로 채울까요?'))return;
- task.entry=example;drawAdvanced();
+ const draft=captureAdvancedPaste();task.entry=example;drawAdvanced();restoreAdvancedPaste(draft);
 }
 function importAdvanced(button){
  const key=button.dataset.advImport,raw=$('[data-adv-paste]').value,entry=task.entry;
@@ -214,10 +216,10 @@ function changeAdvancedOption(field){
   if(n<previous)discarded=entry.equations.slice(n).filter(eq=>String(eq).trim()!=='');
  }
  if(discarded.length&&!window.confirm('크기를 줄이면 입력한 내용 일부가 사라집니다. 계속할까요?')){field.value=String(previous);return;}
- const paste=$('[data-adv-paste]'),details=$('details.adv-paste'),draft=paste&&details?{raw:paste.value,open:details.open,start:paste.selectionStart,end:paste.selectionEnd,direction:paste.selectionDirection}:null;
+ const draft=captureAdvancedPaste();
  const optionFocus=draft&&document.activeElement===field?key:null;
  resizeAdvanced(entry,key,value);drawAdvanced(optionFocus);
- if(draft){const area=$('[data-adv-paste]');$('details.adv-paste').open=draft.open;area.value=draft.raw;if(Number.isInteger(draft.start)&&Number.isInteger(draft.end)){if(area.setSelectionRange)area.setSelectionRange(draft.start,draft.end,draft.direction);else{area.selectionStart=draft.start;area.selectionEnd=draft.end;}}}
+ restoreAdvancedPaste(draft);
 }
 function calculateAdvanced(){
  if((book.auxiliary?.length||0)>=20)throw Error('보조 계산은 20개까지 저장됩니다. 필요 없는 보조 식을 지워 주세요.');
