@@ -2,7 +2,7 @@ import {LOGIC_TEMPLATES,LOGIC_DOMAINS,logicStatement,quantifiedStatement,logicEd
 import {PRACTICE_LESSONS} from './practice-lessons.js';
 import {hasCurrentCorrectAnswer,practiceFollowups,practiceProgress} from './practice-followups.js';
 import {typeTabs,defaultAdvanced,advancedForm,calculusVariableOptions,updateAdvanced,resizeAdvanced,importMatrix} from './advanced-input.js';
-import {calculateMatrix,solveLinearSystem} from './matrix-tools.js';
+import {calculateMatrix,solveLinearSystem,exactScalar} from './matrix-tools.js';
 import {calculateCalculus} from './calculus-tools.js';
 import {createAuxiliary,auxiliaryReplacements,auxiliaryContext} from './auxiliary-tools.js';
 import {captureZeroCase,zeroCaseStart,caseWorkInfo,caseWorkExport} from './case-work.js';
@@ -187,7 +187,13 @@ function importAdvanced(button){
    try{if(parseCalculation(line).nodes.length!==2)throw Error();}
    catch{throw Error(`붙여넣은 식 ${i+1}번째: 좌변과 우변이 있는 등식을 확인해 주세요. 예: x+y=3`);}
   }
- }else next=importMatrix(raw);
+ }else{
+  next=importMatrix(raw);
+  for(const [i,row] of next.entries())for(const [j,cell] of row.entries()){
+   try{exactScalar(cell);}
+   catch{throw Error(`붙여넣은 행렬 ${key.toUpperCase()} ${i+1}행 ${j+1}열: 숫자·분수·i로 된 상수식을 확인해 주세요. 예: 1/2, 2i`);}
+  }
+ }
  const value=v=>String(v??'').trim();
  const loses=key==='equations'
   ?entry.equations.some((line,i)=>value(line)!==''&&value(line)!==value(next[i]))

@@ -13,6 +13,10 @@ test('advanced paste protects meaningful destination values without disrupting t
  const cells=key=>[...document.querySelectorAll(`[data-adv-input^="${key}."]`)].map(e=>e.value);
  const paste=(target,raw)=>{const details=$('details.adv-paste');details.open=true;const area=$('[data-adv-paste]');area.value=raw;area.selectionStart=1;area.selectionEnd=3;click(`[data-adv-import="${target}"]`);return [details,area];};
  const saved=storage.get(key);input('[data-adv-input="a.0.0"]','7');input('[data-adv-input="b.0.0"]','8');
+ let invalidCount=exampleConfirmations;
+ for(const [target,raw,position] of [['a','1,x\n3,4','1행 2열'],['b','1,2\n1/0,4','2행 1열'],['a','1+,2','1행 1열']]){
+  const [d,a]=paste(target,raw);assert.equal(exampleConfirmations,invalidCount);assert.deepEqual(cells('a'),['7','0','0','0']);assert.deepEqual(cells('b'),['8','0','0','0']);assert.equal($('details.adv-paste'),d);assert.equal($('[data-adv-paste]'),a);assert.equal(a.value,raw);assert.equal(a.selectionStart,1);assert.equal(a.selectionEnd,3);assert.match($('.work-task-error').textContent,new RegExp(position));assert.equal(storage.get(key),saved);
+ }
  allowExample=false;let count=exampleConfirmations;const [details,area]=paste('a','1,2\n3,4');assert.equal(exampleConfirmations,++count);
  assert.deepEqual(cells('a'),['7','0','0','0']);assert.deepEqual(cells('b'),['8','0','0','0']);assert.equal($('[data-adv-paste]'),area);assert.equal($('details.adv-paste'),details);assert.equal(area.value,'1,2\n3,4');assert.equal(area.selectionStart,1);assert.equal(area.selectionEnd,3);
  allowExample=true;paste('a','1,2\n3,4');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('a'),['1','2','3','4']);assert.deepEqual(cells('b'),['8','0','0','0']);
@@ -20,6 +24,7 @@ test('advanced paste protects meaningful destination values without disrupting t
  paste('a','9,8\n7');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('a'),['1','2','5','3','4','6']);assert.match($('.work-task-error').textContent,/붙여넣/);
  allowExample=false;paste('b','2');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('b'),['8','0','0','0']);allowExample=true;paste('b','2');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('b'),['2']);
  input('[data-adv-input="b.0.0"]','0');paste('b','4,5');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('b'),['4','5']);assert.deepEqual(cells('a'),['1','2','5','3','4','6']);assert.equal(storage.get(key),saved);
+ paste('b','1/2,2i,0\n1/2,2i,0');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('b'),['1/2','2i','0','1/2','2i','0']);assert.deepEqual(cells('a'),['1','2','5','3','4','6']);assert.equal(storage.get(key),saved);
  click('[data-input-type="system"]');change('[data-adv-option="equationCount"]','3');input('[data-adv-input="equations.0"]','x+y=7');input('[data-adv-input="equations.1"]','x-y=5');input('[data-adv-input="equations.2"]','2x+y=11');
  for(const [raw,line] of [['x+y\nx-y=1',1],['x+y=3\nx-y==1',2],['x+y=3\nx+(y=1',2],['x+y=3\nx-y=',2]]){
   const [d,a]=paste('equations',raw);assert.equal(exampleConfirmations,count);assert.deepEqual(cells('equations'),['x+y=7','x-y=5','2x+y=11']);assert.equal($('details.adv-paste'),d);assert.equal($('[data-adv-paste]'),a);assert.equal(a.value,raw);assert.equal(a.selectionStart,1);assert.equal(a.selectionEnd,3);assert.match($('.work-task-error').textContent,new RegExp(line+'번째'));assert.equal(storage.get(key),saved);
