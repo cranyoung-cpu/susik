@@ -168,7 +168,14 @@ function refreshCalculusVariables(){
  field.innerHTML=calculusVariableOptions(task.entry).map(([v,label])=>`<option value="${esc(v)}"${v===task.entry.variable?' selected':''}>${esc(label)}</option>`).join('');
 }
 function drawAdvanced(){const t=task,title={matrix:'행렬',calculus:'미적분',system:'일차 연립식'}[t.entry.type];showTask(title+' · 보조 계산',advancedForm(t.entry,t.tab),'<button class="primary" data-adv-calculate>계산 과정 기록</button>');focusAdvanced([...app.querySelectorAll('[data-adv-input]')].find(f=>f.dataset.advInput===t.focus)||$('[data-adv-input]'));}
-function advancedExample(){const type=task.entry.type;if(type==='matrix')task.entry={type,mode:task.entry.mode,a:[['1','2'],['3','4']],b:[['2','0'],['1','2']]};else if(type==='system')task.entry={type,variables:['x','y'],equations:['x+y=3','x-y=1']};else task.entry={...defaultAdvanced(type),mode:task.entry.mode,expression:task.entry.mode==='derivative'?'x^3+sin(2x)':'x^2',lower:'0',upper:'1'};drawAdvanced();}
+function advancedExample(){
+ const current=task.entry,type=current.type;
+ const example=type==='matrix'?{type,mode:current.mode,a:[['1','2'],['3','4']],b:[['2','0'],['1','2']]}:type==='system'?{type,variables:['x','y'],equations:['x+y=3','x-y=1']}:{...defaultAdvanced(type),mode:current.mode,expression:current.mode==='derivative'?'x^3+sin(2x)':'x^2',lower:'0',upper:'1'};
+ const defaults=defaultAdvanced(type);if(type!=='system')defaults.mode=current.mode;
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ if(!same(current,defaults)&&!same(current,example)&&!window.confirm('현재 입력한 내용이 예제로 바뀝니다. 예제로 채울까요?'))return;
+ task.entry=example;drawAdvanced();
+}
 function calculateAdvanced(){
  if((book.auxiliary?.length||0)>=20)throw Error('보조 계산은 20개까지 저장됩니다. 필요 없는 보조 식을 지워 주세요.');
  const entry=JSON.parse(JSON.stringify(task.entry)),result=entry.type==='matrix'?calculateMatrix(entry):entry.type==='system'?solveLinearSystem(entry):calculateCalculus(entry);
