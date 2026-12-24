@@ -64,3 +64,14 @@ test('auxiliary application keeps pending cases and bound domains when storage f
 test('domain rejection belongs to the selected replacement and never changes either sheet',async()=>{
  const h=await setup(fixture('ln(x)+(y-y)','x=y-y')),before=h.data();h.click('[data-aux-apply]');assert(h.$('[data-aux-confirm]').disabled);assert.deepEqual(h.data(),before);h.click('[data-aux-replacement="1"]');assert(!h.$('[data-aux-confirm]').disabled);assert.match(h.$('.work-task').textContent,/자동 검증하지/);assert.deepEqual(h.data(),before);h.click('[data-task-close]');assert.deepEqual(h.data(),before);
 });
+
+test('sheet tabs manual navigation keeps selected sheet and storage until explicit activation',async()=>{
+ const h=await setup(fixture()),before=h.data(),writes=h.writes();
+ const main=h.$('[role=tab][data-sheet=main]'),aux=h.$('[role=tab][data-sheet=aux-1]');
+ assert.equal(main.getAttribute('tabindex'),'-1');assert.equal(aux.getAttribute('tabindex'),'0');
+ const key=new window.Event('keydown',{bubbles:true,cancelable:true});Object.defineProperty(key,'key',{value:'ArrowLeft'});aux.dispatchEvent(key);
+ assert.equal(key.defaultPrevented,true);assert.equal(main.getAttribute('tabindex'),'0');assert.equal(aux.getAttribute('tabindex'),'-1');
+ assert.deepEqual(h.data(),before);assert.equal(h.writes(),writes);
+ h.click('[role=tab][data-sheet=main]');assert.equal(h.$('[role=tab][data-sheet=main]').getAttribute('aria-selected'),'true');
+ assert.equal(h.$('[role=tabpanel]').getAttribute('aria-labelledby'),'sheet-tab-main');assert.equal(h.data().activeAuxId,null);
+});
