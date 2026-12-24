@@ -601,12 +601,13 @@ function renderBoardLogicRecords(){
 }
 function openBoardLogic(index=null){
  if(task?.kind!=='context-board')return;stashContextBoard();const board=task;
- board.logicView={nodes:[...$('[data-work-task]').childNodes],focus:document.activeElement,scroll:$('.work-task-body').scrollTop};openLogic(index,board);
+ board.logicView={nodes:[...$('[data-work-task]').childNodes],focus:document.activeElement,scroll:$('.work-task-body').scrollTop,index};openLogic(index,board);
 }
 function resumeContextBoard(board){
  const view=board.logicView;delete board.logicView;task=board;taskCollapsed=false;
  const host=$('[data-work-task]');host.replaceChildren(...view.nodes);host.hidden=false;$('[data-work-dock]').hidden=true;
- renderBoardLogicRecords();previewContextBoard();$('.work-task-body').scrollTop=view.scroll;view.focus?.focus?.({preventScroll:true});measureTask();
+ renderBoardLogicRecords();previewContextBoard();$('.work-task-body').scrollTop=view.scroll;
+ const focus=view.focus?.isConnected?view.focus:(view.index!==null?$('[data-board-logic-edit="'+view.index+'"]'):null)||$('[data-board-logic-open]');focus?.focus?.({preventScroll:true});measureTask();
 }
 function boardField(){return $(task.mode==='condition'?'[data-board-condition]':'[data-board-definition]');}
 function stashContextBoard(){

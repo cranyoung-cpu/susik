@@ -244,3 +244,25 @@ test('board keyboard changes retain focus and backward selections through condit
  }
  h.click('[data-board-mode="condition"]');assert.deepEqual([h.$('[data-board-condition]').selectionStart,h.$('[data-board-condition]').selectionEnd,h.$('[data-board-condition]').selectionDirection],[5,8,'backward']);assert.deepEqual(h.data(),before);h.click('[data-task-close]');assert.deepEqual(h.data(),before);
 });
+
+test('nested logic record editing returns focus to the connected record button on save and cancel',async()=>{
+ const h=await setup(),before=h.data();let active=null;
+ Object.defineProperty(h.document,'activeElement',{configurable:true,get:()=>active});
+ h.window.HTMLElement.prototype.focus=function(){active=this;};
+ Object.defineProperty(h.window.HTMLElement.prototype,'open',{configurable:true,get(){return this.hasAttribute('open');},set(v){if(v)this.setAttribute('open','');else this.removeAttribute('open');}});
+ h.click('[data-context-board]');await h.type('[data-board-condition]','x ∈ ℝ');
+ const field=h.$('[data-board-condition]');field.setSelectionRange(1,3,'backward');
+ const assembly=h.$('[data-board-logic-open]');assembly.focus();assembly.click();
+ await h.type('[data-logic-predicate]','x² ≥ 0');await h.type('[data-logic-meaning]','제곱은 0 이상');
+ h.click('[data-logic-save]');assert.equal(active,assembly);assert(assembly.isConnected);
+ const records=h.$('[data-board-logic-records]');records.querySelector('details').open=true;
+ for(const cancel of [true,false]){
+  const opener=h.$('[data-board-logic-edit="0"]');opener.focus();opener.click();
+  await h.type('[data-logic-meaning]',cancel?'취소할 의미':'제곱은 음수가 아님');
+  if(cancel){const e=new h.window.Event('keydown',{bubbles:true});Object.defineProperty(e,'key',{value:'Escape'});h.document.dispatchEvent(e);}
+  else h.click('[data-logic-save]');
+  const replacement=h.$('[data-board-logic-edit="0"]');assert(!opener.isConnected);assert(replacement.isConnected);assert.equal(active,replacement);
+  assert(records.querySelector('details').open);assert.equal(h.$('[data-board-condition]'),field);assert.deepEqual([field.value,field.selectionStart,field.selectionEnd,field.selectionDirection],['x ∈ ℝ',1,3,'backward']);assert.deepEqual(h.data(),before);
+ }
+ h.click('[data-board-save]');assert.match(h.data().rows[1].logicStatements[0].meaning,/제곱은 음수가 아님/);
+});
