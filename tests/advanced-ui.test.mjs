@@ -13,6 +13,14 @@ test('auxiliary sheets and advanced templates keep main history, keypad state, e
  click('[data-aux-apply]');assert.match($('.work-law-preview').textContent,/3/);click('[data-aux-confirm]');assert.equal(data().activeAuxId,null);assert.equal(current().value,'3 + x = 5');assert.equal(data().rows[0].value,'log(8, 2) + x = 5');assert.equal(data().auxiliary[0].rows.at(-1).value,'3');
  click('[data-direct-undo]');assert.equal(data().rows.length,1);assert.equal(current().value,'3');assert(data().activeAuxId);click('[data-sheet="main"]');
  click('[data-new-aux]');click('[data-input-type="matrix"]');assert.equal(document.querySelectorAll('[data-adv-key="1"]').length,1);assert.equal(document.querySelectorAll('[data-adv-input]').length,4);change('[data-adv-option="aCols"]','3');assert.equal(document.querySelectorAll('[data-adv-input]').length,6,document.querySelector('[data-work-task]').innerHTML);allowExample=false;const countBefore=exampleConfirmations;click('[data-adv-example]');assert.equal(exampleConfirmations,countBefore+1);assert.equal(document.querySelectorAll('[data-adv-input]').length,6);allowExample=true;click('[data-adv-example]');change('[data-adv-option="mode"]','inverse');
+ const resizeStorage=storage.get(key);
+ change('[data-adv-option="aRows"]','3');input('[data-adv-input="a.2.0"]','11');
+ allowExample=false;const resizeBefore=exampleConfirmations,resizeField=$('[data-adv-input="a.2.0"]');
+ change('[data-adv-option="aRows"]','2');assert.equal(exampleConfirmations,resizeBefore+1);
+ assert.equal($('[data-adv-option="aRows"]').value,'3');assert.equal($('[data-adv-input="a.2.0"]'),resizeField);assert.equal(resizeField.value,'11');assert.equal(storage.get(key),resizeStorage);
+ allowExample=true;change('[data-adv-option="aRows"]','2');assert.equal(exampleConfirmations,resizeBefore+2);
+ change('[data-adv-option="aRows"]','3');assert.equal($('[data-adv-input="a.2.0"]').value,'0');change('[data-adv-option="aRows"]','2');assert.equal(exampleConfirmations,resizeBefore+2);
+
  click('[data-adv-key="2"]');assert.equal($('[data-adv-input="a.0.0"]').value,'2','keypad replaces the selected cell');click('[data-adv-field-move="1"]');assert.match($('[data-adv-focused]').textContent,/1행 2열/);
  click('[data-adv-example]');click('[data-adv-calculate]');assert.equal(sheet().entry.type,'matrix');assert.deepEqual(current().matrix,[['-2','1'],['3/2','-1/2']]);assert($('.work-structured-dock'));assert(data().rows.length===1);
  click('[data-structured-nav="-1"]');assert(current().displayLatex);click('[data-advanced-edit]');const field=$('[data-adv-input="a.0.0"]');input('[data-adv-input="a.0.0"]','7');click('[data-task-fold]');assert($('[data-work-task]').hidden);click('[data-structured-resume]');assert(!$('[data-work-task]').hidden);assert.equal($('[data-adv-input="a.0.0"]'),field);assert.equal(field.value,'7');click('[data-task-close]');

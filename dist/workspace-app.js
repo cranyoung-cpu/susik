@@ -176,6 +176,20 @@ function advancedExample(){
  if(!same(current,defaults)&&!same(current,example)&&!window.confirm('현재 입력한 내용이 예제로 바뀝니다. 예제로 채울까요?'))return;
  task.entry=example;drawAdvanced();
 }
+function changeAdvancedOption(field){
+ const entry=task.entry,key=field.dataset.advOption,value=field.value,n=Number(value);
+ let previous=null,discarded=[];
+ if(/^[ab](Rows|Cols)$/.test(key)){
+  const matrix=entry[key[0]],rows=key.endsWith('Rows');previous=rows?matrix.length:matrix[0].length;
+  if(n<previous)discarded=rows?matrix.slice(n).flat():matrix.flatMap(row=>row.slice(n));
+  discarded=discarded.filter(cell=>String(cell).trim()!==''&&String(cell).trim()!=='0');
+ }else if(key==='equationCount'){
+  previous=entry.equations.length;
+  if(n<previous)discarded=entry.equations.slice(n).filter(eq=>String(eq).trim()!=='');
+ }
+ if(discarded.length&&!window.confirm('크기를 줄이면 입력한 내용 일부가 사라집니다. 계속할까요?')){field.value=String(previous);return;}
+ resizeAdvanced(entry,key,value);drawAdvanced();
+}
 function calculateAdvanced(){
  if((book.auxiliary?.length||0)>=20)throw Error('보조 계산은 20개까지 저장됩니다. 필요 없는 보조 식을 지워 주세요.');
  const entry=JSON.parse(JSON.stringify(task.entry)),result=entry.type==='matrix'?calculateMatrix(entry):entry.type==='system'?solveLinearSystem(entry):calculateCalculus(entry);
@@ -759,7 +773,7 @@ app.addEventListener('change',e=>{if(e.target.matches('[data-backup-file]'))read
 app.addEventListener('change',e=>{if(e.target.matches('[data-png-option]'))changePngOptions();});
 // A confirming double click must not activate a different button after the task disappears.
 app.addEventListener('click',e=>{if(suppressRepeatedInputClick&&e.detail>1){e.preventDefault();e.stopImmediatePropagation();$(`[data-work-row="${book.active}"]`)?.focus();return;}suppressRepeatedInputClick=false;},true);
-app.addEventListener('change',e=>{if(e.target.matches('[data-board-record-only]')){stashContextBoard();$('.work-board-symbolic').hidden=!task.recordOnly;previewContextBoard();return;}if(e.target.matches('[data-logic-method]')){changeLogicMethod();return;}if(e.target.matches('[data-logic-quantifier],[data-logic-domain]')){previewLogic();return;}if(e.target.matches('[data-adv-option]')&&task?.kind==='advanced'){resizeAdvanced(task.entry,e.target.dataset.advOption,e.target.value);drawAdvanced();return;}if(e.target.matches('[data-balance-simplify]')&&task?.kind==='balance'){task.simplify=e.target.checked;previewBalance();}});
+app.addEventListener('change',e=>{if(e.target.matches('[data-board-record-only]')){stashContextBoard();$('.work-board-symbolic').hidden=!task.recordOnly;previewContextBoard();return;}if(e.target.matches('[data-logic-method]')){changeLogicMethod();return;}if(e.target.matches('[data-logic-quantifier],[data-logic-domain]')){previewLogic();return;}if(e.target.matches('[data-adv-option]')&&task?.kind==='advanced'){changeAdvancedOption(e.target);return;}if(e.target.matches('[data-balance-simplify]')&&task?.kind==='balance'){task.simplify=e.target.checked;previewBalance();}});
 app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(task?.inputHistory?.composing&&b.matches('[data-input-save],[data-work-key],[data-work-keyboard],[data-input-undo],[data-input-redo],[data-draft-context],[data-input-type],[data-aux-use-current]'))return;try{
  if(b.hasAttribute('data-draft-discard')){clearPracticeDraft();return;}
  if(b.hasAttribute('data-draft-recover')){if(task||recoverySource!==draftSource()){toast('현재 입력을 마치거나 원래 연습의 줄을 확인해 주세요.');return;}const draft=recoveryCandidate;recoveryCandidate=null;recoverySource=null;$('[data-draft-recovery]')?.remove();openInput('line',draft);return;}
