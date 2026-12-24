@@ -222,6 +222,7 @@ function changeAdvancedOption(field){
  restoreAdvancedPaste(draft);
 }
 function calculateAdvanced(){
+ const pending=$('[data-adv-paste]');if(pending?.value.trim()&&!window.confirm('아직 입력 칸에 반영되지 않은 붙여넣기 내용이 있습니다. 확인하면 현재 입력 칸으로 계산 과정을 기록하고 붙여넣기 원문은 사라집니다. 취소하면 붙여넣기 내용을 다시 확인할 수 있습니다.')){const selection=[pending.selectionStart,pending.selectionEnd,pending.selectionDirection];$('details.adv-paste').open=true;pending.focus();pending.setSelectionRange?.(...selection);return;}
  if((book.auxiliary?.length||0)>=20)throw Error('보조 계산은 20개까지 저장됩니다. 필요 없는 보조 식을 지워 주세요.');
  const entry=JSON.parse(JSON.stringify(task.entry)),result=entry.type==='matrix'?calculateMatrix(entry):entry.type==='system'?solveLinearSystem(entry):calculateCalculus(entry);
  const sourceIndex=isAux()?state.sourceIndex:book.active,source=state.caseWork?{...current(),displayLatex:undefined,matrix:undefined}:book.rows[sourceIndex],sequence=(book.auxSequence||0)+1;

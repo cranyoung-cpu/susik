@@ -46,5 +46,8 @@ test('advanced paste protects meaningful destination values without disrupting t
   allowExample=false;const before=exampleConfirmations;click('[data-adv-example]');assert.equal(exampleConfirmations,before+1);assert.equal($('[data-adv-paste]'),draft);assert.equal(draft.value,raw);
   allowExample=true;click('[data-adv-example]');assert.equal(exampleConfirmations,before+2);const next=$('[data-adv-paste]');assert.equal(next.value,raw);assert.equal($('details.adv-paste').open,true);assert.equal(next.selectionStart,1);assert.equal(next.selectionEnd,3);
  }
- assert.equal(storage.get(key),saved);
+ const pending=$('[data-adv-paste]'),panel=$('details.adv-paste');panel.open=false;pending.value='7,8\n9,11';pending.selectionStart=1;pending.selectionEnd=3;
+ const oldGrid=cells('a');allowExample=false;const beforeRecord=exampleConfirmations;click('[data-adv-calculate]');assert.equal(exampleConfirmations,beforeRecord+1);assert.equal($('[data-adv-paste]'),pending);assert.equal(panel.open,true);assert.equal(pending.value,'7,8\n9,11');assert.equal(pending.selectionStart,1);assert.equal(pending.selectionEnd,3);assert.deepEqual(cells('a'),oldGrid);assert.equal(storage.get(key),saved);
+ allowExample=true;click('[data-adv-calculate]');assert.equal(exampleConfirmations,beforeRecord+2);assert.equal(document.querySelector('[data-adv-paste]'),null);assert.notEqual(storage.get(key),saved);
+
 });
