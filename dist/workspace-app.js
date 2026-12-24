@@ -176,6 +176,21 @@ function advancedExample(){
  if(!same(current,defaults)&&!same(current,example)&&!window.confirm('현재 입력한 내용이 예제로 바뀝니다. 예제로 채울까요?'))return;
  task.entry=example;drawAdvanced();
 }
+function importAdvanced(button){
+ const key=button.dataset.advImport,raw=$('[data-adv-paste]').value,entry=task.entry;
+ let next;
+ if(key==='equations'){
+  next=raw.split(/\n|;/).map(s=>s.trim()).filter(Boolean);
+  if(next.length<2||next.length>4)throw Error('등식을 2~4줄 붙여넣으세요.');
+ }else next=importMatrix(raw);
+ const value=v=>String(v??'').trim();
+ const loses=key==='equations'
+  ?entry.equations.some((line,i)=>value(line)!==''&&value(line)!==value(next[i]))
+  :entry[key].some((row,i)=>row.some((cell,j)=>value(cell)!==''&&value(cell)!=='0'&&value(cell)!==value(next[i]?.[j])));
+ const target=key==='equations'?'연립식':`행렬 ${key.toUpperCase()}`;
+ if(loses&&!window.confirm(`${target}의 기존 입력 일부를 붙여넣은 내용으로 바꿉니다. 계속할까요?`))return;
+ entry[key]=next;drawAdvanced();
+}
 function changeAdvancedOption(field){
  const entry=task.entry,key=field.dataset.advOption,value=field.value,n=Number(value);
  let previous=null,discarded=[];
@@ -844,7 +859,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-adv-pad-tab')){task.tab=b.dataset.advPadTab;preservePadTabFocus(b,()=>{$('[data-adv-pad]').innerHTML=inputPad('adv',task.tab,task.entry.type==='calculus');});measureTask();}
  if(b.hasAttribute('data-adv-key')){const fields=[...app.querySelectorAll('[data-adv-input]')],f=fields.find(f=>f.dataset.advInput===task.focus)||fields[0];if(f){pressInputKey(f,b.dataset.advKey,500);updateAdvanced(task.entry,f.dataset.advInput,f.value);refreshCalculusVariables();error('');}}
  if(b.hasAttribute('data-adv-field-move')){const fields=[...app.querySelectorAll('[data-adv-input]')],index=fields.findIndex(f=>f.dataset.advInput===task.focus),next=fields[Math.max(0,Math.min(fields.length-1,index+Number(b.dataset.advFieldMove)))];focusAdvanced(next);}
- if(b.hasAttribute('data-adv-import')){const raw=$('[data-adv-paste]').value;if(b.dataset.advImport==='equations'){const rows=raw.split(/\n|;/).map(s=>s.trim()).filter(Boolean);if(rows.length<2||rows.length>4)throw Error('등식을 2~4줄 붙여넣으세요.');task.entry.equations=rows;}else task.entry[b.dataset.advImport]=importMatrix(raw);drawAdvanced();}
+ if(b.hasAttribute('data-adv-import'))importAdvanced(b);
  if(b.hasAttribute('data-sheet'))switchSheet(b.dataset.sheet,b.matches('.work-sheets [role=tab]')&&e.detail===0&&document.activeElement===b);
  if(b.hasAttribute('data-free-input')&&!preserveWritingTask())openInput('free');
  if(b.hasAttribute('data-new-aux')&&!preserveWritingTask())openInput('auxiliary');

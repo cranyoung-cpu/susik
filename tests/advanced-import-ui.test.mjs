@@ -1,0 +1,28 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {parseHTML} from 'linkedom';import math from '../src/math-runtime.js';
+test('advanced paste protects meaningful destination values without disrupting the draft',async()=>{
+ const {window,document}=parseHTML(fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8'));
+ const select=Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value');Object.defineProperty(window.HTMLSelectElement.prototype,'value',{get:select.get,set(v){for(const o of this.querySelectorAll('option'))o.removeAttribute('selected');this.querySelectorAll('option').forEach(o=>{if(o.value===String(v))o.setAttribute('selected','');});}});
+ window.HTMLInputElement.prototype.setSelectionRange=function(a,b){this.selectionStart=a;this.selectionEnd=b;};window.HTMLElement.prototype.scrollIntoView=()=>{};window.HTMLElement.prototype.getBoundingClientRect=()=>({height:320});
+ const key='susik-lab.workspace.v1',storage=new Map([[key,JSON.stringify({rows:[{value:'log(8,2)+x=5',title:'시작 수식',condition:'x는 실수',assumptions:['x는 실수'],bindings:{}}],active:0})]]),copied=[];
+ let allowExample=true,exampleConfirmations=0;window.confirm=()=>{exampleConfirmations++;return allowExample;};window.math=math;window.innerWidth=320;window.innerHeight=640;
+ Object.assign(globalThis,{window,document,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},requestAnimationFrame:f=>f()});Object.defineProperty(globalThis,'navigator',{value:{clipboard:{writeText:async t=>copied.push(t)}},configurable:true});
+ const {startWorkspace}=await import('../dist/workspace-app.js');startWorkspace();
+ const $=s=>{const e=document.querySelector(s);assert(e,'Missing '+s);return e;},click=s=>$(s).click(),input=(s,v)=>{$(s).value=v;$(s).dispatchEvent(new window.Event('input',{bubbles:true}));},change=(s,v)=>{$(s).value=v;$(s).dispatchEvent(new window.Event('change',{bubbles:true}));},data=()=>JSON.parse(storage.get(key)),sheet=()=>data().auxiliary?.find(a=>a.id===data().activeAuxId)||data(),current=()=>sheet().rows[sheet().active];
+
+ click('[data-new-aux]');click('[data-input-type="matrix"]');change('[data-adv-option="mode"]','add');
+ const cells=key=>[...document.querySelectorAll(`[data-adv-input^="${key}."]`)].map(e=>e.value);
+ const paste=(target,raw)=>{const details=$('details.adv-paste');details.open=true;const area=$('[data-adv-paste]');area.value=raw;area.selectionStart=1;area.selectionEnd=3;click(`[data-adv-import="${target}"]`);return [details,area];};
+ const saved=storage.get(key);input('[data-adv-input="a.0.0"]','7');input('[data-adv-input="b.0.0"]','8');
+ allowExample=false;let count=exampleConfirmations;const [details,area]=paste('a','1,2\n3,4');assert.equal(exampleConfirmations,++count);
+ assert.deepEqual(cells('a'),['7','0','0','0']);assert.deepEqual(cells('b'),['8','0','0','0']);assert.equal($('[data-adv-paste]'),area);assert.equal($('details.adv-paste'),details);assert.equal(area.value,'1,2\n3,4');assert.equal(area.selectionStart,1);assert.equal(area.selectionEnd,3);
+ allowExample=true;paste('a','1,2\n3,4');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('a'),['1','2','3','4']);assert.deepEqual(cells('b'),['8','0','0','0']);
+ paste('a','1,2\n3,4');paste('a','1,2,5\n3,4,6');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('a'),['1','2','5','3','4','6']);
+ paste('a','9,8\n7');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('a'),['1','2','5','3','4','6']);assert.match($('.work-task-error').textContent,/붙여넣/);
+ allowExample=false;paste('b','2');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('b'),['8','0','0','0']);allowExample=true;paste('b','2');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('b'),['2']);
+ input('[data-adv-input="b.0.0"]','0');paste('b','4,5');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('b'),['4','5']);assert.deepEqual(cells('a'),['1','2','5','3','4','6']);assert.equal(storage.get(key),saved);
+ click('[data-input-type="system"]');change('[data-adv-option="equationCount"]','3');input('[data-adv-input="equations.0"]','x+y=7');input('[data-adv-input="equations.1"]','x-y=5');input('[data-adv-input="equations.2"]','2x+y=11');
+ allowExample=false;const [details2,area2]=paste('equations','x+y=3\nx-y=1');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('equations'),['x+y=7','x-y=5','2x+y=11']);assert.equal($('details.adv-paste'),details2);assert.equal($('[data-adv-paste]'),area2);assert.equal(area2.value,'x+y=3\nx-y=1');
+ allowExample=true;paste('equations','x+y=3\nx-y=1');assert.equal(exampleConfirmations,++count);assert.deepEqual(cells('equations'),['x+y=3','x-y=1']);
+ paste('equations','x+y=3\nx-y=1');paste('equations','x+y=3');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('equations'),['x+y=3','x-y=1']);assert.match($('.work-task-error').textContent,/등식을/);
+ paste('equations','x+y=3\nx-y=1\n2x+y=5');assert.equal(exampleConfirmations,count);assert.deepEqual(cells('equations'),['x+y=3','x-y=1','2x+y=5']);assert.equal(storage.get(key),saved);
+});
