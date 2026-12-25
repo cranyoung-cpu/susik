@@ -55,3 +55,16 @@ test('asset failure and cancellation leave the notebook untouched and do not act
   globalThis.fetch=()=>new Promise(()=>{});h.click('[data-png-prepare]');h.click('[data-task-close]');await new Promise(r=>setTimeout(r,20));assert(h.$('[data-work-task]').hidden);assert.deepEqual(h.data(),before);assert.equal(h.writes(),writes);
  }finally{globalThis.fetch=originalFetch;}
 });
+test('copy failure retains only current read-only panel text, and obsolete requests cannot reopen it',async()=>{
+ const h=await setup(),before=h.data(),writes=h.writes(),pending=[];
+ navigator.clipboard.writeText=text=>new Promise((resolve,reject)=>pending.push({text,resolve,reject}));
+ h.window.HTMLTextAreaElement.prototype.select=function(){this.selectionStart=0;this.selectionEnd=this.value.length;};
+ h.document.execCommand=()=>false;
+ const open=()=>h.click('[data-copy-menu]'),choose=type=>{const b=h.$(`[data-copy-format="${type}"]`);b.focus();b.click();},manual=()=>h.$('[data-copy-manual]'),panel=()=>h.$('[data-copy-fallback]');
+ open();choose('steps');choose('text');pending[1].reject(Error());await Promise.resolve();assert.equal(manual().value,pending[1].text);assert(!panel().hidden);assert(manual().hasAttribute('readonly'));pending[0].reject(Error());await Promise.resolve();assert.equal(manual().value,pending[1].text);assert.equal(h.document.querySelectorAll('body > textarea').length,0);
+ choose('steps');pending[2].reject(Error());await Promise.resolve();assert.match(manual().value,/보존할 메모/);
+ choose('text');pending[3].resolve();await Promise.resolve();assert(panel().hidden);assert.equal(manual().value,'');
+ choose('latex');h.click('[data-task-close]');open();pending[4].reject(Error());await Promise.resolve();assert(panel().hidden);assert.equal(manual().value,'');
+ choose('steps');h.click('[data-png-open]');pending[5].reject(Error());await Promise.resolve();assert.equal(h.document.querySelector('[data-copy-manual]'),null);
+ h.click('[data-task-close]');assert.deepEqual(h.data(),before);assert.equal(h.writes(),writes);
+});

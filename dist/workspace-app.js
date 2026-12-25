@@ -772,7 +772,7 @@ async function readBackupFile(file){const pending=task;if(!file||pending?.kind!=
  pending.backup=restored;$('[data-backup-preview]').innerHTML=`<p>본식 ${restored.rows.length}줄 · 보조 식 ${restored.auxiliary?.length||0}개</p><p>복원하면 현재 작업장을 이 백업으로 바꿉니다. 먼저 현재 풀이를 백업하세요. 복원 직후에는 아래 버튼으로 취소할 수 있습니다.</p><button data-backup-download>현재 풀이 백업</button><button class="primary" data-backup-restore>이 백업으로 복원</button>`;error('');measureTask();
  }catch(err){if(task===pending){error(err.message);measureTask();}}}
 function restoreBackup(){if(!task?.backup)return;checkpoint();book=task.backup;activeAuxId=book.activeAuxId||null;state=book.auxiliary?.find(a=>a.id===activeAuxId)||book;historyStart=null;selectionView=null;dockExpanded=false;save();render();task={kind:'restored'};showTask('백업을 복원했습니다','<p>본식과 보조 식, 조건·치환 및 풀이 기록을 가져왔습니다.</p>','<button data-backup-undo>복원 취소 · 이전 작업장으로</button>');}
-function openCopy(){if(preserveWritingTask())return;if($('[data-direct-input]')){toast('작성 중인 변형을 먼저 적용하거나 닫아 주세요. 초안은 그대로 있습니다.');return;}task={kind:'copy'};showTask('복사·PNG',`<p class="work-tip">현재 선택한 ${state.active+1}번째 줄을 복사하거나, 풀이 전체의 문자 복사·선택 구간의 PNG 저장을 고르세요.</p><div class="work-copy-options"><button data-copy-format="latex"><strong>현재 수식 · LaTeX</strong><span>문서와 수식 편집기에 붙여넣기</span></button><button data-copy-format="text"><strong>현재 수식 · 문자</strong><span>일반 텍스트로 붙여넣기</span></button><button data-copy-format="steps"><strong>풀이 전체 · 설명 포함</strong><span>본식과 보조 식, 이유, 조건, 치환, 별도 경우</span></button><button data-png-open><strong>선택 범위 · PNG</strong><span>현재 수식 또는 직접 고른 풀이 구간을 이미지로 내려받기</span></button></div>`,'');$('[data-copy-format]').focus();}
+function openCopy(){if(preserveWritingTask())return;if($('[data-direct-input]')){toast('작성 중인 변형을 먼저 적용하거나 닫아 주세요. 초안은 그대로 있습니다.');return;}task={kind:'copy'};showTask('복사·PNG',`<p class="work-tip">현재 선택한 ${state.active+1}번째 줄을 복사하거나, 풀이 전체의 문자 복사·선택 구간의 PNG 저장을 고르세요.</p><div class="work-copy-options"><button data-copy-format="latex"><strong>현재 수식 · LaTeX</strong><span>문서와 수식 편집기에 붙여넣기</span></button><button data-copy-format="text"><strong>현재 수식 · 문자</strong><span>일반 텍스트로 붙여넣기</span></button><button data-copy-format="steps"><strong>풀이 전체 · 설명 포함</strong><span>본식과 보조 식, 이유, 조건, 치환, 별도 경우</span></button><button data-png-open><strong>선택 범위 · PNG</strong><span>현재 수식 또는 직접 고른 풀이 구간을 이미지로 내려받기</span></button></div><div data-copy-fallback hidden><label>수동 복사할 내용<textarea data-copy-manual readonly rows="4" style="display:block;box-sizing:border-box;width:100%;max-width:100%;font-size:16px"></textarea></label><p class="work-tip" role="status">자동 복사가 되지 않으면 표시된 내용을 직접 선택하여 복사하세요.</p></div>`,'');$('[data-copy-format]').focus();}
 function disposePng(){if(!pngExport)return;pngExport.controller.abort();if(pngExport.url)URL.revokeObjectURL(pngExport.url);pngExport=null;}
 function openPng(){
  if(task?.kind!=='copy')return;
@@ -804,7 +804,23 @@ function downloadPng(){
  const url=URL.createObjectURL(pngExport.blob),a=document.createElement('a');a.href=url;a.download=`susik-formula-${new Date().toISOString().replace(/[:.]/g,'-')}.png`;document.body.append(a);
  try{a.click();toast('PNG 다운로드를 요청했습니다. 다운로드 목록에서 파일을 확인하세요.');}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}
 }
-async function copy(text){try{await navigator.clipboard.writeText(text);toast('복사했습니다.');}catch{const area=document.createElement('textarea');area.value=text;area.setAttribute('aria-label','복사할 풀이');document.body.append(area);area.select();try{if(!document.execCommand('copy'))throw Error();toast('복사했습니다.');area.remove();}catch{toast('복사가 허용되지 않았습니다. 표시된 텍스트를 길게 눌러 복사하세요.');}}}
+async function copy(text,trigger){
+ const owner=task,request=Symbol(),panel=$('[data-copy-fallback]'),area=$('[data-copy-manual]');
+ if(owner?.kind!=='copy'||!panel||!area)return;
+ owner.copyRequest=request;panel.hidden=true;area.value='';
+ const current=()=>task===owner&&owner.copyRequest===request&&panel.isConnected&&!$('[data-work-task]').hidden;
+ const restore=()=>{if(document.activeElement===area)trigger.focus({preventScroll:true});panel.hidden=true;area.value='';measureTask();};
+ try{await navigator.clipboard.writeText(text);if(current())toast('복사했습니다.');}
+ catch{
+  if(!current())return;
+  panel.hidden=false;area.value=text;measureTask();
+  if([trigger,document.body,area].includes(document.activeElement)){
+   area.focus({preventScroll:true});area.select();
+   try{if(document.execCommand('copy')){restore();toast('복사했습니다.');return;}}catch{}
+  }
+  toast('자동 복사에 실패했습니다. 표시된 내용을 직접 선택하여 복사하세요.');
+ }
+}
 for(const type of ['click','change','keydown'])app.addEventListener(type,guardStorageAction,true);
 window.addEventListener('storage',e=>{if(e.key===WORK_KEY||e.key===null)storageCurrent();});
 window.addEventListener('pageshow',e=>{if(e.persisted)storageCurrent();});
@@ -920,7 +936,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-png-open'))openPng();
  if(b.hasAttribute('data-png-prepare'))preparePng();
  if(b.hasAttribute('data-png-download'))downloadPng();
- if(b.hasAttribute('data-copy-format')){const format=b.dataset.copyFormat;copy(format==='latex'?(current().displayLatex||mathInput(current().value)):format==='text'?(current().displayLatex?current().value:parseWorkspaceFormula(current().value).value):exportWorkspace(book.rows)+(book.auxiliary?.length?'\n\n'+book.auxiliary.map(a=>`[${a.name} · 본식 ${a.sourceIndex+1}번째 줄에서]\n${a.sourceValue}\n\n${caseWorkExport(a.caseWork)}${exportWorkspace(a.rows)}`).join('\n\n'):''));}
+ if(b.hasAttribute('data-copy-format')){const format=b.dataset.copyFormat;copy(format==='latex'?(current().displayLatex||mathInput(current().value)):format==='text'?(current().displayLatex?current().value:parseWorkspaceFormula(current().value).value):exportWorkspace(book.rows)+(book.auxiliary?.length?'\n\n'+book.auxiliary.map(a=>`[${a.name} · 본식 ${a.sourceIndex+1}번째 줄에서]\n${a.sourceValue}\n\n${caseWorkExport(a.caseWork)}${exportWorkspace(a.rows)}`).join('\n\n'):''),b);}
  if(b.hasAttribute('data-transform-mode')){task=null;editor.begin(b.dataset.transformMode);}
  if(b.hasAttribute('data-transform-substitute'))task.ctx.substitute();
  if(b.hasAttribute('data-task-close'))closeTask();
