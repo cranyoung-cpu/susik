@@ -287,3 +287,24 @@ test('folded condition and definition drafts survive current or other history ro
   h.click('[data-context-board]');h.click('[data-board-mode="definition"]');await h.type('[data-board-definition]','t := x+2');h.click('[data-board-save]');assert.equal((activeAuxId?h.data().auxiliary[0]:h.data()).rows[1].bindings.t,'x + 2');
  }
 });
+
+test('logic templates protect custom binders and draft fields, and fill only on confirmation',async()=>{
+ for(const mode of ['fresh','binder-only','quantified','existing','nested']){
+  const book=notebook();
+  if(mode==='existing')book.rows[1].logicStatements=[{kind:'정의',domain:'x ∈ ℝ',formula:'A := x+1',meaning:'기존 기록',verification:'unverified'}];
+  const h=await setup(book),before=h.data(),choose=()=>h.click('[data-logic-template="factor"]');
+  if(mode==='nested'){h.click('[data-context-board]');await h.type('[data-board-condition]','x ≥ 3');h.click('[data-board-logic-open]');}
+  else h.click(mode==='existing'?'[data-logic-edit="0"]':'[data-logic-open]');
+  const set=(s,v)=>{h.$(s).value=v;h.$(s).dispatchEvent(new h.window.Event('change',{bubbles:true}));};
+  if(['binder-only','quantified','nested'].includes(mode)){set('[data-logic-quantifier="1"]','∃');set('[data-logic-domain="1"]','Z');}
+  if(['quantified','nested','existing'].includes(mode)){set('[data-logic-kind]','주장');await h.type('[data-logic-parameters]','x ∈ ℝ');await h.type('[data-logic-predicate]','x² ≥ 0');await h.type('[data-logic-meaning]','변경한 설명');}
+  const field=h.$('[data-logic-meaning]');field.setSelectionRange(1,3,'backward');
+  const snap=()=>[...h.document.querySelectorAll('[data-logic-kind],[data-logic-method],[data-logic-parameters],[data-logic-predicate],[data-logic-meaning],[data-logic-quantifier],[data-logic-variable],[data-logic-domain]')].map(f=>f.value);
+  const original=snap();let confirms=0;h.window.confirm=()=>{confirms++;return false;};choose();
+  if(mode!=='fresh'){assert.equal(confirms,1);assert.deepEqual(snap(),original);assert.deepEqual([field.selectionStart,field.selectionEnd,field.selectionDirection],[1,3,'backward']);h.window.confirm=()=>{confirms++;return true;};choose();assert.equal(confirms,2);}else assert.equal(confirms,0);
+  assert.equal(h.$('[data-logic-method]').value,'direct');assert.equal(h.$('[data-logic-kind]').value,'정의');assert.match(h.$('[data-logic-predicate]').value,/Factor/);assert.deepEqual(h.data(),before);
+  const template=snap();field.setSelectionRange(2,5,'backward');const n=confirms;choose();assert.equal(confirms,n);assert.deepEqual(snap(),template);assert.deepEqual([field.selectionStart,field.selectionEnd,field.selectionDirection],[2,5,'backward']);
+  if(mode==='nested'){h.click('[data-logic-save]');assert.equal(h.$('[data-board-condition]').value,'x ≥ 3');assert.deepEqual(h.data(),before);h.click('[data-task-close]');assert.deepEqual(h.data(),before);}
+  else{h.click('[data-task-close]');assert.deepEqual(h.data(),before);}
+ }
+});
