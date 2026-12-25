@@ -320,3 +320,24 @@ test('condition and definition mode keyboard movement is focus-only; activation 
  tabs()[1].click();assert.equal(h.$('[data-board-keyboard]').getAttribute('aria-pressed'),'true');tabs()[0].click();assert.equal(h.$('[data-board-condition]').value,'x > 0');assert.deepEqual([h.$('[data-board-condition]').selectionStart,h.$('[data-board-condition]').selectionEnd,h.$('[data-board-condition]').selectionDirection],[1,4,'backward']);
  tabs()[1].click();assert.equal(h.$('[data-board-definition]').value,'a := x+1');assert.deepEqual([h.$('[data-board-definition]').selectionStart,h.$('[data-board-definition]').selectionEnd,h.$('[data-board-definition]').selectionDirection],[2,5,'backward']);assert.deepEqual(h.data(),before);h.click('[data-board-save]');assert.equal(h.data().rows[1].condition,'x > 0');assert.equal(h.data().rows[1].bindings.a,'x + 1');
 });
+
+test('condition board tab reentry restores the active tab after leaving either exploratory focus',async()=>{
+ const h=await setup(),before=h.data();h.click('[data-context-board]');await h.type('[data-board-condition]','0° ≤ θ < 360°');h.$('[data-board-condition]').setSelectionRange(2,5,'backward');
+ h.click('[data-board-mode="definition"]');await h.type('[data-board-definition]','t := tan(θ/2)');h.$('[data-board-definition]').setSelectionRange(2,5,'backward');h.click('[data-board-keyboard]');
+ const tabs=()=>[...h.document.querySelectorAll('[data-board-mode]')];
+ function key(tab,key){const event=new h.window.Event('keydown',{bubbles:true,cancelable:true});Object.defineProperty(event,'key',{value:key});tab.dispatchEvent(event);assert(event.defaultPrevented);}
+ function leave(from,to){const event=new h.window.Event('focusout',{bubbles:true});Object.defineProperty(event,'relatedTarget',{value:to});from.dispatchEvent(event);}
+ for(const mode of ['definition','condition']){
+  const i=mode==='condition'?0:1,j=1-i;tabs()[i].click();const field=h.$(`[data-board-${mode}]`);
+  const raw=[field.value,field.selectionStart,field.selectionEnd,field.selectionDirection];
+  assert.deepEqual(tabs().map(t=>t.getAttribute('tabindex')),i===0?['0','-1']:['-1','0']);
+  for(const destination of [h.$('[data-board-keyboard]'),null]){
+   key(tabs()[i],'ArrowRight');assert.equal(tabs()[i].getAttribute('aria-selected'),'true');
+   leave(tabs()[i],tabs()[j]);assert.deepEqual(tabs().map(t=>t.getAttribute('tabindex')),j===0?['0','-1']:['-1','0']);
+   leave(tabs()[j],destination);assert.deepEqual(tabs().map(t=>t.getAttribute('tabindex')),i===0?['0','-1']:['-1','0']);
+   assert.equal(tabs()[i].getAttribute('aria-selected'),'true');assert.equal(h.$(`[data-board-${mode}]`),field);assert.deepEqual([field.value,field.selectionStart,field.selectionEnd,field.selectionDirection],raw);assert.deepEqual(h.data(),before);
+  }
+  assert.equal(h.$('[data-board-keyboard]').getAttribute('aria-pressed'),'true');
+ }
+ h.click('[data-task-close]');assert.deepEqual(h.data(),before);
+});
