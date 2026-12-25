@@ -48,6 +48,12 @@ export function importMatrix(raw){
   if(!latex||/\\(?:begin|end)\s*\{/.test(latex[2]))throw Error('LaTeX는 시작과 끝이 같은 행렬 하나만 붙여넣으세요. 여러 행렬은 각각 A/B에 넣어 주세요. 예: \\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}');
   rows=latex[2].split(/\\\\/).filter(s=>s.trim()).map(s=>s.split('&').map(s=>s.trim()));
  } else if(raw.trim().startsWith('[[')){try{rows=JSON.parse(raw).map(r=>r.map(String));}catch{throw Error('배열 표기는 [[1,2],[3,4]]처럼 입력하세요.');}}
- else rows=raw.trim().split(/\n|;/).filter(s=>s.trim()).map(s=>s.trim().split(/\t|,/).map(s=>s.trim()));
+ else if(raw.includes('\t')){
+  const lines=raw.split(/\r?\n|;/),outerBlank=s=>!s.includes('\t')&&!s.trim();
+  while(lines.length&&outerBlank(lines[0]))lines.shift();
+  while(lines.length&&outerBlank(lines.at(-1)))lines.pop();
+  rows=lines.map(s=>s.split(/\t|,/).map(v=>v.trim()));
+  for(const [i,row] of rows.entries())for(const [j,value] of row.entries())if(!value)throw Error(`행렬 ${i+1}행 ${j+1}열이 비어 있습니다. 값을 입력하거나 0을 직접 입력하세요.`);
+ } else rows=raw.trim().split(/\n|;/).filter(s=>s.trim()).map(s=>s.trim().split(/\t|,/).map(s=>s.trim()));
  if(!rows.length||rows.length>4||!rows[0].length||rows[0].length>4||rows.some(r=>r.length!==rows[0].length||r.some(v=>!v)))throw Error('빈칸 없이 같은 열 수를 가진 1~4행·열을 붙여넣으세요.');return rows;
 }

@@ -65,6 +65,8 @@ test('log equations expose exponent steps with symbolic bases, natural logs and 
 test('matrix paste supports TSV, rectangular arrays and LaTeX without accepting ragged rows',()=>{
  assert.deepEqual(importMatrix('1\t2\n3\t4'),[['1','2'],['3','4']]);assert.deepEqual(importMatrix('[[1,2],[3,4]]'),[['1','2'],['3','4']]);assert.deepEqual(importMatrix('\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}'),[['1','2'],['3','4']]);assert.throws(()=>importMatrix('1,2\n3'),/같은 열/);
  const mat=String.raw`\begin{bmatrix}1/2&2i\\3&4\end{bmatrix}`;
+ assert.deepEqual(importMatrix('\n 1\t 0 \r\n 3\t4\r\n'),[['1','0'],['3','4']]);
+ for(const [raw,position] of [['1\t2\t\n\t3\t4',/1행 3열/],['1\t2\t\r\n\t3\t4',/1행 3열/],['\t1\n\t2',/1행 1열/],['1\t\n2\t',/1행 2열/],['1\t\t2',/1행 2열/],['1\t2\n\t\n3\t4',/2행 1열/]])assert.throws(()=>importMatrix(raw),position);
  for(const [open,close] of [['',''],['$','$'],['$$','$$'],[String.raw`\[`,String.raw`\]`],[String.raw`\(`,String.raw`\)`]])assert.deepEqual(importMatrix(open+mat+close),[['1/2','2i'],['3','4']]);
  for(const bad of [mat+'+5',mat+'+'+mat,mat.replace('end{bmatrix}','end{pmatrix}'),'A='+mat,'$'+mat+'$$',mat.replace('1/2',mat)])assert.throws(()=>importMatrix(bad),/행렬 하나만/);
 
