@@ -71,3 +71,15 @@ test('matrix paste supports TSV, rectangular arrays and LaTeX without accepting 
  for(const bad of [mat+'+5',mat+'+'+mat,mat.replace('end{bmatrix}','end{pmatrix}'),'A='+mat,'$'+mat+'$$',mat.replace('1/2',mat)])assert.throws(()=>importMatrix(bad),/행렬 하나만/);
 
 });
+test('augmented copy offers a separate note format only for exact matching generated matrices',async()=>{
+ const {augmentedNotes,exportWorkspace}=await import('../dist/workspace-export.js');
+ const inverse=calculateMatrix({a:[['1','2'],['3','4']],mode:'inverse'}).steps;
+ const system=solveLinearSystem({variables:['x','y'],equations:['x+y=3','x-y=1']},runtime).steps;
+ const a=system.find(r=>r.displayLatex?.includes('cc|c'));
+ const b=inverse.find(r=>r.displayLatex?.includes('cc|cc'));
+ assert.equal(augmentedNotes(a),'[1, 1 | 3]\n[1, -1 | 1]');
+ assert.equal(augmentedNotes(JSON.parse(JSON.stringify(b))),'[1, 2 | 1, 0]\n[3, 4 | 0, 1]');
+ for(const r of [...system,...inverse].filter(r=>r.displayLatex?.includes('|')))assert(augmentedNotes(r),r.title);
+ for(const r of [inverse[0],inverse.at(-1),{...a,matrix:undefined},{...a,value:'[[0]]'},{...a,displayLatex:a.displayLatex.replace('1 & 1','0 & 1')},{...a,matrix:[['0','1','3'],['1','-1','1']]},{...a,displayLatex:a.displayLatex.replace('cc|c','c|cc')},{...a,matrix:[['1','1','3'],['1','-1']]}])assert.equal(augmentedNotes(r),null);
+ assert(exportWorkspace(system).includes(a.displayLatex));assert.equal(a.value,'[[1, 1, 3], [1, -1, 1]]');
+});

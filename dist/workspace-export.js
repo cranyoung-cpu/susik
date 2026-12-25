@@ -1,4 +1,16 @@
 import {isManualRow} from './workspace-backup.js';
+import {matrixTex} from './matrix-tools.js';
+// Old saved steps already carry the matrix and exact displayed array. Never guess a split.
+export function augmentedNotes(row){
+ const match=typeof row.displayLatex==='string'&&row.displayLatex.match(/^\\left\[\\begin\{array\}\{(c{1,4})\|(c{1,4})\}/),m=row.matrix;
+ if(!match||!Array.isArray(m)||m.length<1||m.length>4)return null;
+ const split=match[1].length,right=match[2].length,cols=split+right;
+ if(!(right===1&&split>=2&&m.length>=2)&&!(right===split&&m.length===split))return null;
+ if(!m.every(r=>Array.isArray(r)&&r.length===cols&&r.every(v=>typeof v==='string'&&v.length>0&&v.length<=2000)))return null;
+ if(row.value!=='['+m.map(r=>'['+r.join(', ')+']').join(', ')+']')return null;
+ try{if(matrixTex(m,split)!==row.displayLatex)return null;}catch{return null;}
+ return m.map(r=>'['+r.slice(0,split).join(', ')+' | '+r.slice(split).join(', ')+']').join('\n');
+}
 function contextText(row){
  return [['조건',[row.condition,...row.conditions||[]]],['가정',row.assumptions||[]],['제외',row.excluded||[]]].map(([label,values])=>{const text=[...new Set(values.filter(Boolean))].join(' · ');return text?'\n'+label+': '+text:'';}).join('');
 }
