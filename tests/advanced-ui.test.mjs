@@ -35,8 +35,14 @@ test('auxiliary sheets and advanced templates keep main history, keypad state, e
  click('[data-new-aux]');click('[data-input-type="system"]');input('[data-adv-input="equations.0"]','x^2+y=1');click('[data-adv-calculate]');assert.match($('.work-task-error').textContent,/제곱|비선형/);assert.equal(data().auxiliary.length,before.auxiliary.length);
  click('[data-input-type="expression"]');input('[data-work-expression]','integral(x)');await new Promise(r=>setTimeout(r,140));assert($('[data-input-save]').disabled);assert($('.work-task-error').textContent.length>0);click('[data-task-close]');
  click('[data-new-aux]');click('[data-input-type="calculus"]');
- change('[data-adv-option="mode"]','derivative');input('[data-adv-input="expression"]','a_{1}^2');assert($('[data-adv-option="variable"] option[value="a_1"]'));
- change('[data-adv-option="variable"]','a_1');
+ // Native select changes should restore the selected control, including calculus without paste UI.
+ let active=null;Object.defineProperty(document,'activeElement',{get:()=>active,configurable:true});window.HTMLElement.prototype.focus=function(){active=this;};
+ const setting=(key,value)=>{const selector='[data-adv-option="'+key+'"]';$(selector).focus();change(selector,value);assert.equal(document.activeElement,$(selector));assert.equal($(selector).value,String(value));};
+ const beforeSettings=storage.get(key);
+ setting('mode','derivative');setting('order','2');setting('order','3');setting('order','1');
+ input('[data-adv-input="expression"]','a_{1}^2');setting('mode','integral');setting('mode','definite');input('[data-adv-input="lower"]','2');input('[data-adv-input="upper"]','3');setting('mode','derivative');setting('mode','definite');assert.equal($('[data-adv-input="lower"]').value,'2');assert.equal($('[data-adv-input="upper"]').value,'3');setting('mode','derivative');assert.equal($('[data-adv-input="expression"]').value,'a_{1}^2');assert.equal(storage.get(key),beforeSettings);
+ assert($('[data-adv-option="variable"] option[value="a_1"]'));
+ setting('variable','a_1');
  const indexedField=$('[data-adv-input="expression"]');input('[data-adv-input="expression"]','a_1+');
  assert.equal($('[data-adv-option="variable"]').value,'a_1');assert.equal($('[data-adv-input="expression"]'),indexedField);
  input('[data-adv-input="expression"]','a_1^2');click('[data-adv-calculate]');

@@ -217,7 +217,7 @@ function changeAdvancedOption(field){
  }
  if(discarded.length&&!window.confirm('크기를 줄이면 입력한 내용 일부가 사라집니다. 계속할까요?')){field.value=String(previous);return;}
  const draft=captureAdvancedPaste();
- const optionFocus=draft&&document.activeElement===field?key:null;
+ const optionFocus=document.activeElement===field?key:null;
  resizeAdvanced(entry,key,value);drawAdvanced(optionFocus);
  restoreAdvancedPaste(draft);
 }
