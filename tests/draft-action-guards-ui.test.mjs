@@ -74,3 +74,16 @@ test('an auxiliary preview may be reopened and sheet navigation remains availabl
  const h=await setup(true),before=h.stored();h.click('[data-aux-apply]');h.click('[data-aux-apply]');assert(!h.$('[data-aux-confirm]').disabled);assert.equal(h.stored(),before);
  h.click('[data-sheet="main"]');assert.equal(h.$('[data-sheet="main"]').getAttribute('aria-selected'),'true');assert(h.$('[data-work-task]').hidden);
 });
+
+for(const auxiliary of [false,true])test(`folded new-line draft protects row and note navigation on ${auxiliary?'auxiliary':'main'}`,async()=>{
+ const h=await setup(auxiliary);h.click('[data-direct-open-input]');h.click('[data-work-keyboard]');h.type('[data-work-expression]','x+987=123');
+ const field=h.$('[data-work-expression]');field.setSelectionRange(2,5,'backward');
+ h.click('[data-task-fold]');const host=h.$('[data-work-task]'),before=h.stored(),writes=h.writes();assert(host.hidden);
+ for(const action of ['[data-work-row="1"]','[data-work-row="0"]','[data-note-edit="0"]']){
+  h.click(action);assert.equal(h.$('[data-work-expression]'),field);assert.equal(field.value,'x+987=123');assert.deepEqual([field.selectionStart,field.selectionEnd,field.selectionDirection],[2,5,'backward']);assert(host.hidden);assert.equal(h.stored(),before);assert.equal(h.writes(),writes);
+ }
+ assert.match(h.$('#toast').textContent,/작성 중인 내용을 먼저 기록하거나 닫아/);
+ h.click('[data-direct-toggle]');assert(!host.hidden);assert.equal(h.$('[data-work-expression]'),field);
+ assert.equal(h.$('[data-work-keyboard]').getAttribute('aria-pressed'),'true');h.click('[data-task-close]');
+ h.click('[data-note-edit="0"]');assert(h.$('[data-note-draft]'));assert.equal((auxiliary?JSON.parse(h.stored()).auxiliary[0]:JSON.parse(h.stored())).active,0);
+});
