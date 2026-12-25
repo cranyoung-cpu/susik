@@ -64,4 +64,8 @@ test('log equations expose exponent steps with symbolic bases, natural logs and 
 });
 test('matrix paste supports TSV, rectangular arrays and LaTeX without accepting ragged rows',()=>{
  assert.deepEqual(importMatrix('1\t2\n3\t4'),[['1','2'],['3','4']]);assert.deepEqual(importMatrix('[[1,2],[3,4]]'),[['1','2'],['3','4']]);assert.deepEqual(importMatrix('\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}'),[['1','2'],['3','4']]);assert.throws(()=>importMatrix('1,2\n3'),/같은 열/);
+ const mat=String.raw`\begin{bmatrix}1/2&2i\\3&4\end{bmatrix}`;
+ for(const [open,close] of [['',''],['$','$'],['$$','$$'],[String.raw`\[`,String.raw`\]`],[String.raw`\(`,String.raw`\)`]])assert.deepEqual(importMatrix(open+mat+close),[['1/2','2i'],['3','4']]);
+ for(const bad of [mat+'+5',mat+'+'+mat,mat.replace('end{bmatrix}','end{pmatrix}'),'A='+mat,'$'+mat+'$$',mat.replace('1/2',mat)])assert.throws(()=>importMatrix(bad),/행렬 하나만/);
+
 });

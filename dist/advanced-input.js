@@ -39,9 +39,15 @@ export function resizeAdvanced(entry,key,value){
  else e[key]=value;
 }
 export function importMatrix(raw){
- const latex=raw.match(/\\begin\{(?:bmatrix|pmatrix|matrix)\}([\s\S]*?)\\end\{(?:bmatrix|pmatrix|matrix)\}/);
- let rows;if(latex)rows=latex[1].split(/\\\\/).filter(s=>s.trim()).map(s=>s.split('&').map(s=>s.trim()));
- else if(raw.trim().startsWith('[[')){try{rows=JSON.parse(raw).map(r=>r.map(String));}catch{throw Error('배열 표기는 [[1,2],[3,4]]처럼 입력하세요.');}}
+ let source=raw.trim();
+ const wrappers=[['$$','$$'],['$','$'],['\\[','\\]'],['\\(','\\)']];
+ for(const [open,close] of wrappers)if(source.startsWith(open)&&source.endsWith(close)&&source.length>open.length+close.length){source=source.slice(open.length,-close.length).trim();break;}
+ const latex=source.match(/^\\begin\{(bmatrix|pmatrix|matrix)\}([\s\S]*?)\\end\{\1\}$/);
+ let rows;
+ if(/\\(?:begin|end)\s*\{/.test(raw)||/^\$|^\\[[(]/.test(raw.trim())){
+  if(!latex||/\\(?:begin|end)\s*\{/.test(latex[2]))throw Error('LaTeX는 시작과 끝이 같은 행렬 하나만 붙여넣으세요. 여러 행렬은 각각 A/B에 넣어 주세요. 예: \\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}');
+  rows=latex[2].split(/\\\\/).filter(s=>s.trim()).map(s=>s.split('&').map(s=>s.trim()));
+ } else if(raw.trim().startsWith('[[')){try{rows=JSON.parse(raw).map(r=>r.map(String));}catch{throw Error('배열 표기는 [[1,2],[3,4]]처럼 입력하세요.');}}
  else rows=raw.trim().split(/\n|;/).filter(s=>s.trim()).map(s=>s.trim().split(/\t|,/).map(s=>s.trim()));
  if(!rows.length||rows.length>4||!rows[0].length||rows[0].length>4||rows.some(r=>r.length!==rows[0].length||r.some(v=>!v)))throw Error('빈칸 없이 같은 열 수를 가진 1~4행·열을 붙여넣으세요.');return rows;
 }
