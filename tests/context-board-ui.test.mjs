@@ -308,3 +308,15 @@ test('logic templates protect custom binders and draft fields, and fill only on 
   else{h.click('[data-task-close]');assert.deepEqual(h.data(),before);}
  }
 });
+
+test('condition and definition mode keyboard movement is focus-only; activation preserves draft selections and storage',async()=>{
+ const h=await setup(),before=h.data();h.click('[data-context-board]');await h.type('[data-board-condition]','x > 0');const condition=h.$('[data-board-condition]');condition.setSelectionRange(1,4,'backward');
+ const tabs=()=>[...h.document.querySelectorAll('[data-board-mode]')];
+ let focused=null;for(const tab of tabs())tab.focus=()=>{focused=tab;};
+ function key(tab,key){const event=new h.window.Event('keydown',{bubbles:true,cancelable:true});Object.defineProperty(event,'key',{value:key});tab.dispatchEvent(event);assert(event.defaultPrevented);}
+ assert.deepEqual(tabs().map(t=>t.getAttribute('tabindex')),['0','-1']);key(tabs()[0],'ArrowRight');assert.equal(focused,tabs()[1]);assert.equal(tabs()[0].getAttribute('aria-selected'),'true');assert.deepEqual(tabs().map(t=>t.getAttribute('tabindex')),['-1','0']);assert.equal(h.$('[data-board-condition]'),condition);assert.deepEqual(h.data(),before);
+ key(tabs()[1],'Home');assert.equal(focused,tabs()[0]);key(tabs()[0],'ArrowLeft');assert.equal(focused,tabs()[1]);
+ tabs()[1].click();await h.type('[data-board-definition]','a := x+1');h.$('[data-board-definition]').setSelectionRange(2,5,'backward');h.click('[data-board-keyboard]');
+ tabs()[1].click();assert.equal(h.$('[data-board-keyboard]').getAttribute('aria-pressed'),'true');tabs()[0].click();assert.equal(h.$('[data-board-condition]').value,'x > 0');assert.deepEqual([h.$('[data-board-condition]').selectionStart,h.$('[data-board-condition]').selectionEnd,h.$('[data-board-condition]').selectionDirection],[1,4,'backward']);
+ tabs()[1].click();assert.equal(h.$('[data-board-definition]').value,'a := x+1');assert.deepEqual([h.$('[data-board-definition]').selectionStart,h.$('[data-board-definition]').selectionEnd,h.$('[data-board-definition]').selectionDirection],[2,5,'backward']);assert.deepEqual(h.data(),before);h.click('[data-board-save]');assert.equal(h.data().rows[1].condition,'x > 0');assert.equal(h.data().rows[1].bindings.a,'x + 1');
+});
