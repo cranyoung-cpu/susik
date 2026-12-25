@@ -819,7 +819,7 @@ app.addEventListener('change',e=>{if(e.target.matches('[data-board-record-only]'
 app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(task?.inputHistory?.composing&&b.matches('[data-input-save],[data-work-key],[data-work-keyboard],[data-input-undo],[data-input-redo],[data-draft-context],[data-input-type],[data-aux-use-current]'))return;try{
  if(b.hasAttribute('data-draft-discard')){clearPracticeDraft();return;}
  if(b.hasAttribute('data-draft-recover')){if(task||recoverySource!==draftSource()){toast('현재 입력을 마치거나 원래 연습의 줄을 확인해 주세요.');return;}const draft=recoveryCandidate;recoveryCandidate=null;recoverySource=null;$('[data-draft-recovery]')?.remove();openInput('line',draft);return;}
- if(b.hasAttribute('data-note-edit')){state.active=+b.dataset.noteEdit;save();render();openNote();}
+ if(b.hasAttribute('data-note-edit')){if(task?.kind==='context-board'&&preserveWritingTask())return;state.active=+b.dataset.noteEdit;save();render();openNote();}
  if(b.hasAttribute('data-context-board'))openContextBoard();
  if(b.hasAttribute('data-draft-context')){if(!excludePracticeDraft())return;openContextBoard({...captureInputDraft(),systemKeyboard:task.systemKeyboard});}
  if(b.hasAttribute('data-board-mode')){stashContextBoard();task.mode=b.dataset.boardMode;drawContextBoard();}
@@ -907,7 +907,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
 
  if(b.hasAttribute('data-guided-start'))startGuidedExample(b.dataset.guidedStart);
  if(b.hasAttribute('data-example')){const p=WORK_EXAMPLES.find(p=>p.id===b.dataset.example);if(p.guided){openGuidedExample(p);return;}append([{exampleId:null,startNew:true,value:p.value,title:p.title,explanation:p.goal,logicStatements:[],condition:p.condition,assumptions:['x는 실수',...(p.assumptions||[])],bindings:{},excluded:[],conditions:[],pendingCases:[]}]);}
- if(b.hasAttribute('data-work-row')){state.active=+b.dataset.workRow;dockExpanded=true;save();render();}
+ if(b.hasAttribute('data-work-row')){const next=+b.dataset.workRow;if(task?.kind==='context-board'&&(next===state.active||preserveWritingTask()))return;state.active=next;dockExpanded=true;save();render();}
  if(b.hasAttribute('data-copy-menu'))openCopy();
  if(b.hasAttribute('data-png-open'))openPng();
  if(b.hasAttribute('data-png-prepare'))preparePng();

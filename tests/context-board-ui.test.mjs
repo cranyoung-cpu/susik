@@ -266,3 +266,24 @@ test('nested logic record editing returns focus to the connected record button o
  }
  h.click('[data-board-save]');assert.match(h.data().rows[1].logicStatements[0].meaning,/제곱은 음수가 아님/);
 });
+
+test('folded condition and definition drafts survive current or other history rows and notes until explicit save or cancel',async()=>{
+ for(const activeAuxId of [null,'aux-1']){
+  const book=notebook();book.activeAuxId=activeAuxId;
+  if(activeAuxId){book.auxiliary[0].rows.push({value:'x+2',condition:'x > 0',bindings:{},logicStatements:[]});book.auxiliary[0].active=1;}
+  const sheet=activeAuxId?book.auxiliary[0]:book;sheet.rows[1].bindings={a:'x + 1'};
+  const h=await setup(book),before=h.data();
+  for(const action of ['[data-work-row="1"]','[data-work-row="0"]','[data-note-edit="0"]','[data-note-edit="1"]']){
+   h.click('[data-context-board]');h.click('[data-board-keyboard]');await h.type('[data-board-condition]','x ≥ 1');
+   h.click('[data-board-mode="definition"]');await h.type('[data-board-definition]','t := x+2');const field=h.$('[data-board-definition]');field.setSelectionRange(2,6,'backward');
+   h.click('[data-show-bindings]');assert(h.$('[data-work-task]').hidden);h.click(action);
+   assert.equal(h.$('[data-board-definition]'),field);assert.deepEqual(h.data(),before);
+   assert.equal(h.$('[data-direct-toggle]').textContent,'초안으로 ↑');assert.equal(h.$('.work-binding-value').getAttribute('aria-label'),'치환 정의 a := x + 1');
+   h.click('[data-direct-toggle]');assert(!h.$('[data-work-task]').hidden);assert.equal(h.$('[data-board-condition]').value,'x ≥ 1');assert.deepEqual([field.value,field.selectionStart,field.selectionEnd,field.selectionDirection],['t := x+2',2,6,'backward']);
+   h.click('[data-task-close]');assert.deepEqual(h.data(),before);
+  }
+  h.click('[data-work-row="0"]');assert.equal((activeAuxId?h.data().auxiliary[0]:h.data()).active,0);
+  h.click('[data-note-edit="1"]');assert.equal((activeAuxId?h.data().auxiliary[0]:h.data()).active,1);assert(h.$('[data-note-draft]'));h.click('[data-task-close]');
+  h.click('[data-context-board]');h.click('[data-board-mode="definition"]');await h.type('[data-board-definition]','t := x+2');h.click('[data-board-save]');assert.equal((activeAuxId?h.data().auxiliary[0]:h.data()).rows[1].bindings.t,'x + 2');
+ }
+});
