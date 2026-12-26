@@ -260,7 +260,13 @@ function calculateAdvanced(){
  const origin=originSnapshot(rows[0]);rows.forEach(r=>r.origin=origin);
  const aux={id:`aux-${sequence}`,name:`${{matrix:'행렬',calculus:'미적분',system:'연립식'}[entry.type]} ${sequence}`,sourceIndex,sourceValue:source.value,rows,active:rows.length-1,entry};
  if(state.caseWork)aux.caseWork=caseWorkInfo(state.caseWork,state.id,state.active);
- checkpoint();book.auxSequence=sequence;(book.auxiliary||=[]).push(aux);advancedDrafts[entry.type]=entry;state=aux;activeAuxId=aux.id;historyStart=null;selectionView=null;dockExpanded=false;save();render();
+ if(!storageCurrent())throw Error(STORAGE_CHANGED);
+ const previous={book,state,activeAuxId,saveFailed},snapshot=JSON.stringify(book);
+ book=JSON.parse(snapshot);book.auxSequence=sequence;(book.auxiliary||=[]).push(aux);state=aux;activeAuxId=aux.id;
+ try{if(!save())throw Error(storageConflict?STORAGE_CHANGED:'저장하지 못해 계산 과정을 기록하지 않았습니다. 입력 내용은 그대로입니다. 같은 버튼으로 다시 시도하세요.');}
+ catch(err){({book,state,activeAuxId,saveFailed}=previous);storageNotice();throw err;}
+ history.push({book:snapshot,view:null});if(history.length>30)history.shift();
+ advancedDrafts[entry.type]=entry;historyStart=null;selectionView=null;dockExpanded=false;render();
 }
 
 function inputHelp(){return `<details class="work-input-help"><summary>입력·변형 범위</summary><p>다항식·분수·거듭제곱·√·절댓값, sin·cos·tan과 역삼각함수, ln·log·exp, π·e·i 및 등식 하나를 입력할 수 있습니다. log(x,2)는 밑이 2인 로그, log(x)는 상용로그입니다.</p><p>아래첨자는 a_1, a_{12}, a_n처럼 숫자 1~12자리 또는 영문 소문자 한 글자를 붙입니다. a_1과 a_2는 서로 다른 문자이며 a×1·a×2가 아닙니다. a_1^2처럼 위첨자와 함께 쓸 수 있습니다. a_{n+1} 같은 식·중첩 첨자는 아직 지원하지 않습니다.</p><p>행렬·미적분·일차 연립식은 위의 전용 입력 탭에서 시작하세요. 단일 실수 다항식 부등식은 &lt;, &lt;=, &gt;, &gt;= 또는 ≤, ≥로 입력합니다. 부등호는 문자·기호 탭이나 기기 자판에서 넣을 수 있습니다. 부등식에서는 같은 다항식을 더하거나 빼고, 0이 아닌 유리수 상수로 곱하거나 나눌 수 있습니다. 로그 변형은 실수 정의역에서 사용하세요.</p><p>분수·제곱근·함수 등 지원 문법의 LaTeX를 붙여넣을 수 있습니다. 한 식은 2,000자 이내이며, 너무 복잡한 식은 보조 식으로 나누어 주세요.</p></details>`;}

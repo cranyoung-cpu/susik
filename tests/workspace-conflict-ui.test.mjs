@@ -145,3 +145,17 @@ test('failed manual auxiliary start preserves sequence, source, draft and full u
  h.click('[data-history-undo]');assert.deepEqual(h.data(),before);let available=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');available++;}assert.equal(available,29);
  }
 });
+
+test('advanced calculation failure preserves inputs and full undo capacity until one exact retry',async()=>{
+ for(const from of ['main','aux-1']){
+ const b=fixture();b.activeAuxId=from==='main'?null:from;
+ const h=await setup(b);for(let i=0;i<30;i++){h.click('[data-note-edit="0"]');h.$('[data-note-draft]').value='note '+i;h.click('[data-note-save]');}
+ h.click('[data-new-aux]');h.click('[data-input-type="matrix"]');
+ const select=h.$('[data-adv-option="mode"]');for(const o of select.querySelectorAll('option')){if(o.value==='inverse')o.setAttribute('selected','');else o.removeAttribute('selected');}select.dispatchEvent(new h.window.Event('change',{bubbles:true}));
+ for(const [k,v] of Object.entries({'a.0.0':'1','a.0.1':'2','a.1.0':'3','a.1.1':'4'}))await h.type('[data-adv-input="'+k+'"]',v);
+ const field=h.$('[data-adv-input="a.0.0"]');field.setSelectionRange(0,1);const raw=h.raw(),before=h.data(),writes=h.writes();
+ h.block(true);h.click('[data-adv-calculate]');assert.equal(h.raw(),raw);assert.equal(h.writes(),writes);assert.equal(h.$('[data-adv-input="a.0.0"]'),field);assert.equal(field.value,'1');assert.equal(field.selectionStart,0);assert.equal(field.selectionEnd,1);assert.equal(h.$('[data-sheet="'+from+'"]').getAttribute('aria-selected'),'true');assert.match(h.$('.work-task-error').textContent,/계산 과정을 기록하지 않았습니다/);
+ h.block(false);h.click('[data-adv-calculate]');const saved=h.data();assert.equal(h.writes(),writes+1);assert.deepEqual(saved.rows,before.rows);assert.deepEqual(saved.auxiliary.slice(0,-1),before.auxiliary);assert.equal(saved.auxSequence,2);assert.equal(saved.activeAuxId,'aux-2');assert.deepEqual(saved.auxiliary[1].rows.at(-1).matrix,[['-2','1'],['3/2','-1/2']]);assert.equal(saved.auxiliary[1].sourceIndex,from==='main'?before.active:0);
+ h.click('[data-history-undo]');assert.deepEqual(h.data(),before);let available=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');available++;}assert.equal(available,29);
+ }
+});
