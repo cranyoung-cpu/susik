@@ -87,3 +87,16 @@ for(const auxiliary of [false,true])test(`folded new-line draft protects row and
  assert.equal(h.$('[data-work-keyboard]').getAttribute('aria-pressed'),'true');h.click('[data-task-close]');
  h.click('[data-note-edit="0"]');assert(h.$('[data-note-draft]'));assert.equal((auxiliary?JSON.parse(h.stored()).auxiliary[0]:JSON.parse(h.stored())).active,0);
 });
+
+for(const auxiliary of [false,true])test(`folded note draft preserves exact text and selection on ${auxiliary?'auxiliary':'main'}`,async()=>{
+ const h=await setup(auxiliary);h.click('[data-note-edit="1"]');
+ const field=h.$('[data-note-draft]');h.type('[data-note-draft]','양변을 비교한 설명');field.setSelectionRange(2,5,'backward');
+ h.click('[data-task-fold]');const host=h.$('[data-work-task]'),before=h.stored(),writes=h.writes();
+ for(const action of ['[data-work-row="0"]','[data-work-row="1"]','[data-note-edit="0"]']){
+  h.click(action);assert.equal(h.$('[data-note-draft]'),field);assert.equal(field.value,'양변을 비교한 설명');assert.deepEqual([field.selectionStart,field.selectionEnd,field.selectionDirection],[2,5,'backward']);assert(host.hidden);assert.equal(h.stored(),before);assert.equal(h.writes(),writes);
+ }
+ h.click('[data-note-edit="1"]');assert(!host.hidden);assert.equal(h.$('[data-note-draft]'),field);assert.deepEqual([field.selectionStart,field.selectionEnd,field.selectionDirection],[2,5,'backward']);h.click('[data-note-save]');
+ const saved=JSON.parse(h.stored());assert.equal((auxiliary?saved.auxiliary[0]:saved).rows[1].note,'양변을 비교한 설명');
+ h.click('[data-note-edit="1"]');h.click('[data-task-fold]');h.click('[data-work-row="0"]');assert.equal((auxiliary?JSON.parse(h.stored()).auxiliary[0]:JSON.parse(h.stored())).active,0);
+ h.click('[data-note-edit="0"]');h.type('[data-note-draft]','취소할 설명');h.click('[data-task-close]');h.click('[data-work-row="1"]');assert.equal((auxiliary?JSON.parse(h.stored()).auxiliary[0]:JSON.parse(h.stored())).active,1);
+});
