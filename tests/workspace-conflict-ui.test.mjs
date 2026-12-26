@@ -133,3 +133,15 @@ test('failed independent start keeps draft, old auxiliary and full undo capacity
  h.block(false);h.click('[data-input-save]');const saved=h.data();assert.equal(h.writes(),writes+1);assert.equal(saved.rows.length,before.rows.length+1);assert.deepEqual(saved.rows.slice(0,-1),before.rows);assert.deepEqual(saved.auxiliary,before.auxiliary);assert.equal(saved.auxSequence,before.auxSequence);assert.equal(saved.activeAuxId,null);assert.equal(saved.rows.at(-1).condition,'x ≥ 0');assert.equal(saved.rows.at(-1).parent,undefined);
  h.click('[data-history-undo]');assert.deepEqual(h.data(),before);let available=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');available++;}assert.equal(available,29);
 });
+
+test('failed manual auxiliary start preserves sequence, source, draft and full undo capacity',async()=>{
+ for(const from of ['main','aux-1']){
+ const b=fixture();b.activeAuxId=from==='main'?null:from;b.rows[0].value='log(x-1,2)=3';b.auxiliary[0].sourceValue=b.rows[0].value;
+ const h=await setup(b);for(let i=0;i<30;i++){h.click('[data-note-edit="0"]');h.$('[data-note-draft]').value='note '+i;h.click('[data-note-save]');}
+ h.click('[data-new-aux]');await h.type('[data-work-expression]','x-1=2^3');h.click('[data-draft-context]');await h.type('[data-board-condition]','x > 1');h.click('[data-board-save]');
+ const field=h.$('[data-work-expression]');field.setSelectionRange(1,3);const raw=h.raw(),before=h.data(),writes=h.writes();
+ h.block(true);h.click('[data-input-save]');assert.equal(h.raw(),raw);assert.equal(h.writes(),writes);assert.equal(h.$('[data-work-expression]'),field);assert.equal(field.value,'x-1=2^3');assert.equal(field.selectionStart,1);assert.equal(field.selectionEnd,3);assert.equal(h.$('[data-sheet="'+from+'"]').getAttribute('aria-selected'),'true');assert.match(h.$('.work-task-error').textContent,/보조 식을 시작하지 않았습니다/);
+ h.block(false);h.click('[data-input-save]');const saved=h.data();assert.equal(h.writes(),writes+1);assert.deepEqual(saved.rows,before.rows);assert.deepEqual(saved.auxiliary.slice(0,-1),before.auxiliary);assert.equal(saved.auxSequence,2);assert.equal(saved.activeAuxId,'aux-2');assert.equal(saved.auxiliary.length,2);assert.equal(saved.auxiliary[1].sourceIndex,from==='main'?before.active:0);assert.equal(saved.auxiliary[1].rows[0].condition,'x > 1');
+ h.click('[data-history-undo]');assert.deepEqual(h.data(),before);let available=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');available++;}assert.equal(available,29);
+ }
+});

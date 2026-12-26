@@ -288,7 +288,13 @@ function startAuxiliary(value,context=null){
  const sourceIndex=isAux()?state.sourceIndex:book.active,source=book.rows[sourceIndex];
  const sequence=(book.auxSequence||0)+1,aux=createAuxiliary({...current(),...context},sourceIndex,value,`aux-${sequence}`,`보조 ${sequence}`);aux.sourceValue=source.value;
  if(state.caseWork)aux.caseWork=caseWorkInfo(state.caseWork,state.id,state.active);
- checkpoint();book.auxSequence=sequence;(book.auxiliary||=[]).push(aux);state=aux;activeAuxId=aux.id;historyStart=null;selectionView=null;save();render();
+ if(!storageCurrent())throw Error(STORAGE_CHANGED);
+ const previous={book,state,activeAuxId,saveFailed},snapshot=JSON.stringify(book);
+ book=JSON.parse(snapshot);book.auxSequence=sequence;(book.auxiliary||=[]).push(aux);state=aux;activeAuxId=aux.id;
+ try{if(!save())throw Error(storageConflict?STORAGE_CHANGED:'저장하지 못해 보조 식을 시작하지 않았습니다. 입력 내용은 그대로입니다. 같은 버튼으로 다시 시도하세요.');}
+ catch(err){({book,state,activeAuxId,saveFailed}=previous);storageNotice();throw err;}
+ history.push({book:snapshot,view:null});if(history.length>30)history.shift();
+ historyStart=null;selectionView=null;dockExpanded=true;render();
 }
 function openAuxiliaryApply(){
  if(preserveWritingTask())return;
@@ -999,7 +1005,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-input-undo'))task.inputHistory.undo();
  if(b.hasAttribute('data-input-redo'))task.inputHistory.redo();
  if(b.hasAttribute('data-work-key'))task.inputHistory.edit(()=>pressInputKey($('[data-work-expression]'),b.dataset.workKey));
- if(b.hasAttribute('data-input-save')){if(task?.kind!=='input')return;const p=parseWorkspaceFormula($('[data-work-expression]').value);if(task.mode==='free')startFreeSolution(p.value,task.context);else{dockExpanded=true;if(task.mode==='auxiliary')startAuxiliary(p.value,task.context);else{const continuing=currentPractice()||state.caseWork;append([{...(continuing||hasInequality(p.value)?{conditions:current().conditions||[]}:{}),...task.context,startNew:!continuing,value:p.value,title:'직접 입력',explanation:describeOperation(null)}]);}}}
+ if(b.hasAttribute('data-input-save')){if(task?.kind!=='input')return;const p=parseWorkspaceFormula($('[data-work-expression]').value);if(task.mode==='free')startFreeSolution(p.value,task.context);else if(task.mode==='auxiliary')startAuxiliary(p.value,task.context);else{dockExpanded=true;const continuing=currentPractice()||state.caseWork;append([{...(continuing||hasInequality(p.value)?{conditions:current().conditions||[]}:{}),...task.context,startNew:!continuing,value:p.value,title:'직접 입력',explanation:describeOperation(null)}]);}}
  if(b.hasAttribute('data-sub-save')){if(task.raw!==current().value)throw Error('현재 줄이 바뀌었습니다. 다시 선택하세요.');append([substituteMany(task.source,current().bindings||{},$('[data-sub-name]').value,$('[data-sub-definition]').value)]);}
  if(b.hasAttribute('data-expand-all')){task.expansion=preserveOriginalDomain(task.expansion);showTask('전개 과정',`<div class="balance-preview">${task.expansion.map(s=>`<div>${directMath(task.ctx.resultFor(s.value))}</div><p>${esc(s.explanation)}</p>${s.conditions?.length?`<p>유지할 조건: ${esc(s.conditions.join(' · '))}</p>`:''}`).join('')}</div>`,'<button class="primary" data-expansion-apply>적용하기</button>');}
  if(b.hasAttribute('data-expansion-apply')){const ctx=task.ctx;append(task.expansion.map(s=>({...s,value:ctx.resultFor(s.value)})));}
