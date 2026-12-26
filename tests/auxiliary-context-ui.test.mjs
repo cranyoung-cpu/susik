@@ -56,8 +56,8 @@ test('auxiliary symbolic record limits block merging without dropping records or
 test('auxiliary application keeps pending cases and bound domains when storage fails, then retries and undoes exactly',async()=>{
  const book=fixture('t+1','t=2');book.rows[0].bindings={t:'ln(x)'};book.auxiliary[0].rows[0].bindings={t:'ln(x)'};
  const mainCase={condition:'x = 0',equation:'x^2=x'},auxCase={condition:'y = 0',equation:'y^2=y'};book.rows[0].pendingCases=[mainCase];book.auxiliary[0].rows[0].pendingCases=[mainCase,auxCase];
- const h=await setup(book),before=h.data();h.click('[data-aux-apply]');assert(h.$('.work-task').textContent.includes('x > 0'));h.block(true);h.click('[data-aux-confirm]');assert.deepEqual(h.data(),before);assert.match(h.$('[data-storage-status]').textContent,/저장하지 못/);
- h.block(false);h.click('[data-save-retry]');const after=h.data(),row=after.rows[after.active];assert.deepEqual(row.bindings,{t:'ln(x)'});assert.deepEqual(row.pendingCases,[mainCase,auxCase]);assert.deepEqual(row.excluded,['-1','0']);assert.deepEqual(row.logicStatements,[statement(0),statement(1)]);assert(row.conditions.includes('x > 0'));assert.deepEqual(parseBackup(serializeBackup(after)),after);
+ const h=await setup(book),before=h.data();h.click('[data-aux-apply]');assert(h.$('.work-task').textContent.includes('x > 0'));h.block(true);h.click('[data-aux-confirm]');assert.deepEqual(h.data(),before);assert.match(h.$('.work-task-error').textContent,/저장하지 못/);assert(!h.$('[data-aux-confirm]').disabled);assert.equal(h.$('[data-sheet="aux-1"]').getAttribute('aria-selected'),'true');
+ h.block(false);h.click('[data-aux-confirm]');const after=h.data(),row=after.rows[after.active];assert.deepEqual(row.bindings,{t:'ln(x)'});assert.deepEqual(row.pendingCases,[mainCase,auxCase]);assert.deepEqual(row.excluded,['-1','0']);assert.deepEqual(row.logicStatements,[statement(0),statement(1)]);assert(row.conditions.includes('x > 0'));assert.deepEqual(parseBackup(serializeBackup(after)),after);
  h.click('[data-history-undo]');assert.deepEqual(h.data(),before);
 });
 

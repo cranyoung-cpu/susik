@@ -94,3 +94,32 @@ test('undo write failure keeps current notebook, draft and history entry availab
   if(field)assert.equal(h.$('[data-work-expression]').value,'x+7');
  }
 });
+
+test('failed append retains prepared input, references, and full undo capacity until one successful retry',async()=>{
+ const b=fixture();b.activeAuxId=null;b.active=0;b.auxiliary[0].sourceIndex=1;b.auxiliary[0].sourceValue=b.rows[1].value;
+ const h=await setup(b);
+ for(let i=0;i<30;i++){h.click('[data-note-edit="0"]');h.$('[data-note-draft]').value='note '+i;h.click('[data-note-save]');}
+ h.click('[data-direct-open-input]');await h.type('[data-work-expression]','x+77');h.click('[data-draft-context]');await h.type('[data-board-condition]','x ≥ 0');h.click('[data-board-save]');
+ const field=h.$('[data-work-expression]');field.setSelectionRange(1,3);const raw=h.raw(),before=h.data(),writes=h.writes();
+ h.block(true);h.click('[data-input-save]');
+ assert.equal(h.raw(),raw);assert.equal(h.writes(),writes);assert.equal(h.$('[data-work-expression]'),field);assert.equal(field.value,'x+77');assert.equal(field.selectionStart,1);assert.equal(field.selectionEnd,3);
+ assert.match(h.$('.work-task-error').textContent,/풀이 줄을 추가하지 않았습니다/);
+ h.block(false);h.click('[data-input-save]');const saved=h.data();assert.equal(h.writes(),writes+1);assert.equal(saved.rows.length,before.rows.length+1);assert.equal(saved.rows[1].condition,'x ≥ 0');assert.equal(saved.auxiliary[0].sourceIndex,2);
+ h.click('[data-history-undo]');assert.deepEqual(h.data(),before);
+ let available=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');available++;}assert.equal(available,29);
+});
+
+test('failed append from a linked practice on an auxiliary leaves the same prompt and sheet available',async()=>{
+ const h=await setup(fixture(),true),raw=h.raw(),writes=h.writes(),prompt=h.$('[data-linked-practice] [data-practice-start]');
+ h.block(true);h.click('[data-linked-practice] [data-practice-start]');assert.equal(h.raw(),raw);assert.equal(h.writes(),writes);assert.equal(h.$('[data-linked-practice] [data-practice-start]'),prompt);assert.equal(h.$('[data-sheet="aux-1"]').getAttribute('aria-selected'),'true');assert(h.$('[data-history-undo]').disabled);assert.match(h.$('#toast').textContent,/풀이 줄을 추가하지 않았습니다/);
+ h.block(false);h.click('[data-linked-practice] [data-practice-start]');assert.equal(h.writes(),writes+1);assert.equal(h.data().activeAuxId,null);assert.equal(h.data().rows[1].practiceId,'log-2');assert.equal(h.document.querySelector('[data-linked-practice]'),null);
+ h.click('[data-history-undo]');assert.equal(h.raw(),raw);
+});
+
+test('failed append applying an auxiliary preserves the original selected sheet and preview',async()=>{
+ const b=fixture();b.rows[0].value='x+1=3';b.rows[0].condition='';b.rows[0].bindings={};b.auxiliary[0].sourceValue=b.rows[0].value;b.auxiliary[0].rows[0].value='x=2';
+ const h=await setup(b),raw=h.raw();
+ h.click('[data-aux-apply]');const button=h.$('[data-aux-confirm]');assert(!button.disabled);
+ h.block(true);h.click('[data-aux-confirm]');assert.equal(h.raw(),raw);assert.equal(h.$('[data-aux-confirm]'),button);assert.equal(h.$('[data-sheet="aux-1"]').getAttribute('aria-selected'),'true');assert.match(h.$('.work-task-error').textContent,/풀이 줄을 추가하지 않았습니다/);assert(h.$('[data-history-undo]').disabled);
+ h.block(false);h.click('[data-aux-confirm]');assert.equal(h.data().rows.length,3);assert.equal(h.data().activeAuxId,null);h.click('[data-history-undo]');assert.equal(h.raw(),raw);
+});

@@ -122,15 +122,27 @@ function guardStorageAction(event){
 function startingState(){const origin=solutionOrigin(state.rows,state.active,startTitles);origin.value=tidyMath(origin.value,{keepGroups:origin.keepGroups});return origin;}
 function canReset(){return JSON.stringify(originSnapshot(current()))!==JSON.stringify(startingState());}
 function resetSolution(){if(!canReset())return;const origin=startingState();append([{...origin,origin,startNew:false,title:'원상복귀',explanation:'현재 풀이를 시작한 식과 조건·치환으로 돌아왔습니다. 이전 풀이 기록은 그대로 남아 있습니다.'}]);}
-function append(steps){
+function append(steps,{mainIndex=null,dismissLinked=false}={}){
  if(!storageCurrent())return false;
- if(state.rows.length+steps.length>300){toast('한 작업장에는 300줄까지 저장됩니다. 풀이를 복사해 보관하세요.');return false;}
- checkpoint();const parent=current(),origin=startingState(),insertAt=state.active+1;
+ if((mainIndex===null?state:book).rows.length+steps.length>300){toast('한 작업장에는 300줄까지 저장됩니다. 풀이를 복사해 보관하세요.');return false;}
+ // Stage the entire notebook so failed writes leave the active editor and references intact.
+ const previous={book,state,activeAuxId,historyStart,saveFailed};
+ const snapshot=JSON.stringify(book);
+ book=JSON.parse(snapshot);
+ state=mainIndex!==null?book:previous.state===previous.book?book:book.auxiliary.find(a=>a.id===previous.state.id);
+ if(mainIndex!==null){book.active=mainIndex;activeAuxId=null;historyStart=null;}
+ try{
+ const parent=current(),origin=startingState(),insertAt=state.active+1;
  const rows=steps.map(s=>{const row={...parent,...s,note:s.note||'',practiceAnswer:'',practiceFeedback:null,logicStatements:JSON.parse(JSON.stringify(s.logicStatements??parent.logicStatements??[])),practiceId:s.startNew?(s.practiceId||null):parent.practiceId,value:s.displayLatex?s.value:tidyMath(s.value,{keepGroups:s.keepGroups===true}),displayLatex:s.displayLatex,matrix:s.matrix,keepGroups:s.keepGroups===true,startNew:s.startNew===true,parent:state.active,conditions:s.conditions||[],bindings:s.bindings??{...(parent.bindings||{})}};row.origin=s.startNew?originSnapshot(row):s.origin||origin;return row;});
  for(const row of state.rows.slice(insertAt))if(Number.isInteger(row.parent)&&row.parent>=insertAt)row.parent+=rows.length;
  if(!isAux())for(const a of book.auxiliary||[])if(a.sourceIndex>=insertAt)a.sourceIndex+=rows.length;
  if(isAux())for(const a of book.auxiliary||[])if(a.caseWork?.sourceSheet===state.id&&a.caseWork.sourceRow>=insertAt)a.caseWork.sourceRow+=rows.length;
- state.rows.splice(insertAt,0,...rows);state.active+=rows.length;save();render();return true;
+ state.rows.splice(insertAt,0,...rows);state.active+=rows.length;
+ if(!save())throw Error(storageConflict?STORAGE_CHANGED:'저장하지 못해 풀이 줄을 추가하지 않았습니다. 입력 내용은 그대로입니다. 같은 버튼으로 다시 시도하세요.');
+ }catch(err){({book,state,activeAuxId,historyStart,saveFailed}=previous);storageNotice();throw err;}
+ history.push({book:snapshot,view:null});if(history.length>30)history.shift();
+ if(dismissLinked)linkedPractice=null;
+ render();return true;
 }
 function startFreeSolution(value,context=null){
  // A new solution has no parent: neither the selected row nor its context is inherited.
@@ -300,8 +312,7 @@ function applyAuxiliary(){
  const context=auxiliaryContext(t.main,t.result,t.relation,c.value);
  const next={...context,value:c.value,title:`${t.sheet.name} 결과 대입`,explanation:`${t.relation}를 이용해 ${c.from}을 ${c.to}로 대입했습니다. 사용한 관계와 최종 해의 타당성은 자동 검증하지 않았습니다. 두 시트의 조건·제외·기호 기록·별도 경우를 함께 확인하세요.`};
  // append checkpoints the complete notebook, including the selected auxiliary.
- const previous=JSON.stringify(book);book.active=t.sheet.sourceIndex;state=book;activeAuxId=null;historyStart=null;
- if(append([next])){history[history.length-1].book=previous;toast('보조 식의 결과를 본식에 대입했습니다.');}
+ if(append([next],{mainIndex:t.sheet.sourceIndex})){toast('보조 식의 결과를 본식에 대입했습니다.');}
 }
 
 function render(view=null){
@@ -902,8 +913,8 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
   if(book.rows.length>=300){toast('한 작업장에는 300줄까지 저장됩니다. 풀이를 복사해 보관하세요.');return;}
   if(preserveWritingTask())return;
   // Undo must restore the selection before leaving an auxiliary sheet.
-  const previous=JSON.stringify(book);linkedPractice=null;if(isAux())switchSheet('main');
-  if(append([{startNew:true,value:p.value,title:p.title,explanation:p.prompt,condition:p.condition,assumptions:[],bindings:{},conditions:[],pendingCases:[],excluded:[],practiceId:p.id,exampleId:null,logicStatements:[]}]))history[history.length-1].book=previous;
+  const mainIndex=isAux()?(!book.rows[state.sourceIndex]?.archived?Math.min(state.sourceIndex,book.rows.length-1):book.active):null;
+  append([{startNew:true,value:p.value,title:p.title,explanation:p.prompt,condition:p.condition,assumptions:[],bindings:{},conditions:[],pendingCases:[],excluded:[],practiceId:p.id,exampleId:null,logicStatements:[]}],{mainIndex,dismissLinked:true});
  }
  if(b.hasAttribute('data-row-remove'))openRowRemoval(+b.dataset.rowRemove);
  if(b.hasAttribute('data-row-remove-confirm'))confirmRowRemoval();

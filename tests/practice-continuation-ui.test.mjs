@@ -58,6 +58,6 @@ test('archive, editing, reload and actual backup restore retain each practice ID
 });
 
 test('quota failure and the 300-row limit preserve the practice and previous saved records',async()=>{
- const h=await setup(),before=h.data();h.block(true);await h.line('128');assert.deepEqual(h.data(),before);assert(h.$('[data-storage-status]').classList.contains('is-error'));assert.match(h.$('[data-practice-panel]').textContent,/같은 밑의 곱/);h.block(false);h.click('[data-save-retry]');assert.equal(h.data().rows[1].practiceId,'power-1');assert.equal(h.data().rows[1].value,'128');assert.deepEqual(h.data().rows[0],before.rows[0]);
+ const h=await setup(),before=h.data();h.block(true);await h.line('128');assert.deepEqual(h.data(),before);assert.match(h.$('.work-task-error').textContent,/저장하지 못/);assert.equal(h.$('[data-work-expression]').value,'128');assert(!h.$('[data-input-save]').disabled);assert.match(h.$('[data-practice-panel]').textContent,/같은 밑의 곱/);h.block(false);h.click('[data-input-save]');assert.equal(h.data().rows[1].practiceId,'power-1');assert.equal(h.data().rows[1].value,'128');assert.deepEqual(h.data().rows[0],before.rows[0]);
  const book=notebook();book.rows=Array.from({length:300},()=>practice('power-1'));const full=await setup(book),saved=full.data();await full.line('128');assert.deepEqual(full.data(),saved);assert.equal(full.$('[data-work-expression]').value,'128');assert.match(full.$('#toast').textContent,/300줄/);
 });
