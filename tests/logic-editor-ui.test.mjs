@@ -68,3 +68,17 @@ test('binder edits leave predicate and meaning untouched, announce the scope che
  h.click('[data-logic-edit="0"]');assert.equal(h.$('[data-logic-predicate]').value,old.predicate);h.change('[data-logic-quantifier="1"]','');h.change('[data-logic-quantifier="2"]','');h.input('[data-logic-predicate]','x² < 0');h.input('[data-logic-meaning]','x의 제곱은 0보다 작습니다.');h.click('[data-logic-save]');const saved=h.data();assert.equal(saved.rows[0].logicStatements[0].predicate,'x² < 0');assert.match(saved.rows[0].logicStatements[0].meaning,/^다음을 주장하는 표기입니다:/);assert.equal(saved.rows[0].logicStatements[0].verification,'unverified');assert.match(h.$('.work-logic').textContent,/기록된 뜻 · 미검증/);
  const reload=await setup(parseBackup(serializeBackup(saved)));reload.click('[data-logic-edit="0"]');assert.equal(reload.$('[data-logic-predicate]').value,'x² < 0');assert.equal(reload.$('[data-logic-meaning]').value,'x의 제곱은 0보다 작습니다.');reload.click('[data-task-close]');assert.deepEqual(reload.data(),saved);
 });
+
+test('rejected standalone logic saves at the history cap do not evict an older undo or change the draft',async()=>{
+ for(const auxiliary of [false,true]){
+  const initial=bookOf(source());
+  const book=auxiliary?{...initial,activeAuxId:'aux-1',auxSequence:1,auxiliary:[{id:'aux-1',name:'보조 1',sourceIndex:0,sourceValue:'x+1',active:0,rows:[{value:'x+1',title:'보조식',logicStatements:[]}]}]}:initial;
+  const h=await setup(book);const row=b=>(auxiliary?b.auxiliary[0]:b).rows[0],original=row(h.data()).logicStatements;
+  for(let i=0;i<30;i++){
+   h.click(i===0&&auxiliary?'[data-logic-open]':'[data-logic-edit="0"]');h.input('[data-logic-predicate]','x > '+i);h.input('[data-logic-meaning]','조건 '+i);h.click('[data-logic-save]');
+  }
+  const before=h.data();h.click('[data-logic-edit="0"]');h.input('[data-logic-predicate]','x > 101');h.block(true);h.click('[data-logic-save]');assert.deepEqual(h.data(),before);assert.equal(h.$('[data-logic-predicate]').value,'x > 101');assert.match(h.$('.work-task-error').textContent,/같은 버튼으로 다시 시도/);h.block(false);h.click('[data-task-close]');
+  let undone=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');undone++;}assert.equal(undone,30);assert.deepEqual(row(h.data()).logicStatements,original);
+  h.click(auxiliary?'[data-logic-open]':'[data-logic-edit="0"]');h.input('[data-logic-predicate]','x > 101');h.input('[data-logic-meaning]','새 조건');h.block(true);h.click('[data-logic-save]');h.block(false);h.click('[data-logic-save]');assert.equal(row(h.data()).logicStatements[0].predicate,'x > 101');assert.equal(row(h.data()).logicStatements.length,1);
+ }
+});
