@@ -38,7 +38,7 @@ test('full solution text keeps structured restrictions and explicit display fiel
  const row={title:'직접 입력',value:'1',condition:'x는 실수',conditions:['x는 실수','x ≠ 0','x ≠ 0'],assumptions:['x는 실수','x ≠ 0','x ≠ 0'],excluded:['x=0','x=0'],explanation:'이유',note:'내 메모',logicStatements:[{domain:'x ∈ ℝ',formula:'x ≠ 0',meaning:'영이 아님',verification:'secret'}],bindings:{a:'x+1'},pendingCases:[{condition:'x=0',equation:'x=1',private:'secret'}],practiceAnswer:'secret',origin:{value:'secret'}};
  const before=JSON.stringify(row),out=exportWorkspace([row,{archived:true,value:'secret',conditions:['secret']}]);
  assert.match(out,/조건: x는 실수 · x ≠ 0\n가정: x는 실수 · x ≠ 0\n제외: x=0\n/);
- for(const visible of ['이유','내 메모','x ∈ ℝ','영이 아님','별도 경우: x=0에서 x=1','치환: a := x+1','동치 미확인'])assert(out.includes(visible));
+ for(const visible of ['이유','내 메모','x ∈ ℝ','영이 아님','별도 경우: x=0에서 x=1','치환 정의: a := x+1','동치 미확인'])assert(out.includes(visible));
  assert(!out.includes('secret'));assert.equal(JSON.stringify(row),before);
  assert.equal(exportWorkspace([{value:'2',conditions:[],assumptions:[],excluded:[]}]),'1. 수식\n2\n');
 });

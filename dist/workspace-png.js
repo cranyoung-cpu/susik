@@ -15,7 +15,7 @@ export function pngSelection(sheet,{from=sheet.active,to=from,context=true,notes
    for(const [label,values]of [['조건',[row.condition,...row.conditions||[]]],['가정',row.assumptions||[]],['제외',row.excluded||[]]]){
     const text=[...new Set(values.filter(Boolean))].join(' · ');if(text)details.push([label,text]);
    }
-   for(const [name,value]of Object.entries(row.bindings||{}))details.push(['치환',`${name} := ${value}`]);
+   for(const [name,value]of Object.entries(row.bindings||{}))details.push(['치환 정의',`${name} := ${value}`]);
    for(const branch of row.pendingCases||[])details.push(['별도 경우',`${branch.condition}: ${branch.equation}`]);
    for(const statement of row.logicStatements||[])details.push(['기호 기록 · 미검증',[statement.domain,statement.formula,statement.meaning].filter(Boolean).join('\n')]);
   }

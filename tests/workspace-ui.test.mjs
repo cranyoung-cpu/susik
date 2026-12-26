@@ -28,7 +28,7 @@ example('expand');selectAll();expand();assert.equal(current().value,'x^{2}-x-6')
 click('[data-direct-undo]');assert(data().rows.length<rowsCount);assert(equivalent(current().value,'(x+2)(x-3)'));
 example('log-equation');group('laws');click('[data-law="0"]');click('[data-law-apply]');assert.match(current().value,/x - 1 = 2 \^ 3/);group('laws');click('[data-law="0"]');click('[data-law-apply]');assert.equal(current().value,'x = 9');assert.match(current().condition,/x > 1/);
 click('[data-direct-open-input]');input('[data-work-expression]','(a+b)^2');click('[data-input-save]');assert($('[data-direct-scope]'));selectAll();expand();assert.equal(math.simplify(current().value).toString(),math.simplify('a^2+2*a*b+b^2').toString());
-click('[data-copy-menu]');click('[data-copy-format="steps"]');await Promise.resolve();click('[data-task-close]');assert.match(copied.at(-1),/분배법칙/);assert.match(copied.at(-1),/치환:/);for(const [key,value]of old)assert.equal(storage.get(key),value);
+click('[data-copy-menu]');click('[data-copy-format="steps"]');await Promise.resolve();click('[data-task-close]');assert.match(copied.at(-1),/분배법칙/);assert.match(copied.at(-1),/치환 정의:/);for(const [key,value]of old)assert.equal(storage.get(key),value);
 
 example('quadratic-balance');balance('divide');click('[data-balance-suggest="0"]');assert.match($('[data-balance-preview]').textContent,/양변/);click('[data-balance-apply]');assert.equal(current().value,'x^{2}-8x+7 = 0');assert.equal(data().rows.at(-2).title,'양변에 2 나누기');
 click('[data-direct-term="2"]');click('[data-selected-balance="transpose"]');assert.equal($('[data-balance-term="2"]').getAttribute('aria-pressed'),'true');click('[data-balance-apply]');assert.equal(current().value,'x^{2}-8x = -7');
