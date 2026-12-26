@@ -67,3 +67,16 @@ test('dismissing a linked practice while storage conflicts keeps the draft and c
  h.click('[data-linked-dismiss]');assert.equal(h.document.querySelector('[data-linked-practice]'),null);assert.equal(h.$('[data-work-expression]'),field);assert.equal(field.value,'x+7');assert(h.$('[data-task-storage-conflict]'));assert.deepEqual(h.data(),latest);assert.equal(h.writes(),writes);
  h.click('[data-storage-load]');h.click('[data-input-save]');assert.equal(h.data().rows.length,latest.rows.length+1);assert.deepEqual(h.data().rows.slice(0,-1),latest.rows);
 });
+
+test('failed backup replacement preserves the selected file, notebook, and full undo stack before retry',async()=>{
+ const h=await setup();
+ // Fill the undo capacity with independent edits to the active auxiliary.
+ for(let i=0;i<30;i++){h.click('[data-note-edit="0"]');h.$('[data-note-draft]').value='note '+i;h.click('[data-note-save]');}
+ const old=h.data(),raw=h.raw(),backup=serializeBackup(nextBook(old));
+ h.click('[data-backup-open]');const file=h.$('[data-backup-file]');Object.defineProperty(file,'files',{value:[{name:'backup.json',size:backup.length,text:async()=>backup}]});file.dispatchEvent(new h.window.Event('change',{bubbles:true}));await new Promise(r=>setImmediate(r));
+ h.block(true);h.click('[data-backup-restore]');
+ assert.equal(h.raw(),raw);assert.equal(h.$('[data-backup-file]'),file);assert.match(h.$('.work-task-error').textContent,/복원하지 않았습니다/);assert.equal(h.$('[data-sheet="aux-1"]').getAttribute('aria-selected'),'true');assert(!h.document.querySelector('[data-backup-undo]'));assert(!h.$('[data-storage-status]').classList.contains('is-error'));
+ h.block(false);h.click('[data-backup-restore]');assert.deepEqual(h.data(),nextBook(old));h.click('[data-backup-undo]');assert.deepEqual(h.data(),old);
+ // Successful restore consumes one undo slot; the failed one must not consume another.
+ let available=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');available++;}assert.equal(available,29);
+});

@@ -781,7 +781,17 @@ async function readBackupFile(file){const pending=task;if(pending?.kind!=='backu
  for(const s of [restored,...(restored.auxiliary||[])])for(const r of s.rows){if(!r.displayLatex)parseWorkspaceFormula(r.value);rowMath(r);}
  pending.backup=restored;status.textContent='검토할 파일: '+name;$('[data-backup-preview]').innerHTML=`<p>본식 ${restored.rows.length}줄 · 보조 식 ${restored.auxiliary?.length||0}개</p><p>복원하면 현재 작업장을 이 백업으로 바꿉니다. 먼저 현재 풀이를 백업하세요. 복원 직후에는 아래 버튼으로 취소할 수 있습니다.</p><button data-backup-download>현재 풀이 백업</button><button class="primary" data-backup-restore>이 백업으로 복원</button>`;error('');measureTask();
  }catch(err){if(current()){status.textContent='백업을 확인하지 못했습니다: '+name;error(err.message);measureTask();}}}
-function restoreBackup(){if(!task?.backup)return;checkpoint();book=task.backup;activeAuxId=book.activeAuxId||null;state=book.auxiliary?.find(a=>a.id===activeAuxId)||book;historyStart=null;selectionView=null;dockExpanded=false;save();render();task={kind:'restored'};showTask('백업을 복원했습니다','<p>본식과 보조 식, 조건·치환 및 풀이 기록을 가져왔습니다.</p>','<button data-backup-undo>복원 취소 · 이전 작업장으로</button>');}
+function restoreBackup(){
+ if(!task?.backup)return;
+ const previous={book,state,activeAuxId,history:history.slice(),historyStart,selectionView,dockExpanded,saveFailed};
+ checkpoint();book=task.backup;activeAuxId=book.activeAuxId||null;state=book.auxiliary?.find(a=>a.id===activeAuxId)||book;
+ historyStart=null;selectionView=null;dockExpanded=false;
+ if(!save()){
+  ({book,state,activeAuxId,history,historyStart,selectionView,dockExpanded,saveFailed}=previous);
+  storageNotice();error(storageConflict?STORAGE_CHANGED:'백업을 저장하지 못해 복원하지 않았습니다. 현재 풀이와 선택한 파일은 그대로입니다. 다시 시도하세요.');return;
+ }
+ render();task={kind:'restored'};showTask('백업을 복원했습니다','<p>본식과 보조 식, 조건·치환 및 풀이 기록을 가져왔습니다.</p>','<button data-backup-undo>복원 취소 · 이전 작업장으로</button>');
+}
 function openCopy(){if(preserveWritingTask())return;if($('[data-direct-input]')){toast('작성 중인 변형을 먼저 적용하거나 닫아 주세요. 초안은 그대로 있습니다.');return;}task={kind:'copy',augmented:augmentedNotes(current())};showTask('복사·PNG',`<p class="work-tip">현재 선택한 ${state.active+1}번째 줄을 복사하거나, 풀이 전체의 문자 복사·선택 구간의 PNG 저장을 고르세요.</p><div class="work-copy-options"><button data-copy-format="latex"><strong>현재 수식 · LaTeX</strong><span>문서와 수식 편집기에 붙여넣기</span></button><button data-copy-format="text"><strong>현재 수식 · 문자</strong><span>${task.augmented?'행렬 값만 복사 (구분선 제외)':'일반 텍스트로 붙여넣기'}</span></button>${task.augmented?'<button data-copy-format="augmented"><strong>첨가행렬 · 구분선 포함</strong><span>메모용 문자 (행렬 입력용 아님)</span></button>':''}<button data-copy-format="steps"><strong>풀이 전체 · 설명 포함</strong><span>본식과 보조 식, 이유, 조건, 치환, 별도 경우</span></button><button data-png-open><strong>선택 범위 · PNG</strong><span>현재 수식 또는 직접 고른 풀이 구간을 이미지로 내려받기</span></button></div><div data-copy-fallback hidden><label>수동 복사할 내용<textarea data-copy-manual readonly rows="4" style="display:block;box-sizing:border-box;width:100%;max-width:100%;font-size:16px"></textarea></label><p class="work-tip" role="status">자동 복사가 되지 않으면 표시된 내용을 직접 선택하여 복사하세요.</p></div>`,'');$('[data-copy-format]').focus();}
 function disposePng(){if(!pngExport)return;pngExport.controller.abort();if(pngExport.url)URL.revokeObjectURL(pngExport.url);pngExport=null;}
 function openPng(){
