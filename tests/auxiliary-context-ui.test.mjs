@@ -75,3 +75,12 @@ test('sheet tabs manual navigation keeps selected sheet and storage until explic
  h.click('[role=tab][data-sheet=main]');assert.equal(h.$('[role=tab][data-sheet=main]').getAttribute('aria-selected'),'true');
  assert.equal(h.$('[role=tabpanel]').getAttribute('aria-labelledby'),'sheet-tab-main');assert.equal(h.data().activeAuxId,null);
 });
+
+test('hidden linked main row must be restored before an auxiliary result can be applied',async()=>{
+ const book=fixture('log(8,2)+x=5','log(8,2)=3');book.rows.push({value:'x=1',title:'다른 줄'});book.active=1;book.rows[0].archived=true;
+ const h=await setup(book),before=h.data(),writes=h.writes();h.click('[data-aux-apply]');
+ assert.match(h.$('#toast').textContent,/본식으로 돌아가 풀이 관리 → 삭제한 수식.*1번째 줄을 복구/);
+ assert.equal(h.document.querySelector('[data-aux-confirm]'),null);assert.deepEqual(h.data(),before);assert.equal(h.writes(),writes);assert.equal(h.$('[data-sheet="aux-1"]').getAttribute('aria-selected'),'true');
+ h.click('[role=tab][data-sheet=main]');h.click('[data-deleted-open]');h.click('[data-row-restore="0"]');h.click('[role=tab][data-sheet=aux-1]');
+ h.click('[data-aux-apply]');assert.equal(h.$('[data-aux-confirm]').disabled,false);h.click('[data-aux-confirm]');const after=h.data(),result=after.rows[after.active];assert.equal(result.value,'3 + x = 5');assert(!result.archived);assert(!after.rows[0].archived);assert.equal(result.parent,0);assert.equal(after.rows[2].value,'x=1');assert.deepEqual(after.auxiliary,before.auxiliary);assert(h.document.querySelector('[data-work-row="1"]'));
+});

@@ -263,7 +263,7 @@ function startAuxiliary(value,context=null){
 function openAuxiliaryApply(){
  if(preserveWritingTask())return;
  if(state.caseWork)throw Error('별도 경우의 결론은 시작했던 분기로 돌아가 함께 확인하세요. 다른 조건의 분기에 결과를 대입하지 않습니다.');
- if(!isAux())return;if(current().displayLatex){toast('값이 정리된 등식 줄을 선택한 뒤 대입하세요. 행렬은 입력 고치기로 계속 계산할 수 있습니다.');return;}const main=book.rows[state.sourceIndex],result=current();
+ if(!isAux())return;const source=book.rows[state.sourceIndex];if(source?.archived){toast(`본식으로 돌아가 풀이 관리 → 삭제한 수식에서 연결된 본식 ${state.sourceIndex+1}번째 줄을 복구하세요.`);return;}if(!source)throw Error('연결된 본식을 찾을 수 없습니다. 보조 식은 그대로 유지됩니다.');if(current().displayLatex){toast('값이 정리된 등식 줄을 선택한 뒤 대입하세요. 행렬은 입력 고치기로 계속 계산할 수 있습니다.');return;}const main=book.rows[state.sourceIndex],result=current();
  if(hasInequality(main.value)||hasInequality(result.value))throw Error('부등식의 보조 식 결과 대입은 아직 지원하지 않습니다. 각 부등식에서 양변 조작을 사용하세요.');
  // Merging definitions must not capture a free symbol in either sheet's existing definitions.
  for(const [target,source,label] of [[main,result,'본식'],[result,main,'보조 식']])for(const [name,value] of Object.entries(source.bindings||{})){
@@ -282,6 +282,8 @@ function drawAuxiliaryApply(){
 }
 function applyAuxiliary(){
  const t=task,c=t?.options?.[t.pick];if(!c||t.kind!=='aux-apply')return;
+ if(state!==t.sheet||!book.auxiliary.includes(t.sheet)||book.rows[t.sheet.sourceIndex]!==t.main)throw Error('연결된 본식이 바뀌었습니다. 보조 식을 다시 선택해 확인하세요.');
+ if(t.main.archived)throw Error(`본식으로 돌아가 풀이 관리 → 삭제한 수식에서 연결된 본식 ${t.sheet.sourceIndex+1}번째 줄을 복구하세요.`);
  if(book.rows.length>=300)throw Error('본식에는 300줄까지 저장됩니다. 풀이를 복사해 보관하세요.');
  const context=auxiliaryContext(t.main,t.result,t.relation,c.value);
  const next={...context,value:c.value,title:`${t.sheet.name} 결과 대입`,explanation:`${t.relation}를 이용해 ${c.from}을 ${c.to}로 대입했습니다. 사용한 관계와 최종 해의 타당성은 자동 검증하지 않았습니다. 두 시트의 조건·제외·기호 기록·별도 경우를 함께 확인하세요.`};
