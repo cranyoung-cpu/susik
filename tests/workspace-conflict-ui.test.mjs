@@ -54,11 +54,11 @@ test('newer full notebooks, malformed storage and removed storage never clear th
 });
 
 test('a local save failure requires a backup before adopting another page and keeps the free draft',async()=>{
- const h=await setup(),before=h.data();h.click('[data-free-input]');await h.type('[data-work-expression]','x+77');h.block(true);h.click('[data-input-save]');assert.deepEqual(h.data(),before);
+ const h=await setup(),before=h.data();h.block(true);h.$('[data-work-condition]').value='y > 77';h.$('[data-work-condition]').dispatchEvent(new h.window.Event('change',{bubbles:true}));assert.deepEqual(h.data(),before);
  h.click('[data-free-input]');await h.type('[data-work-expression]','x+88');const latest=nextBook(before);h.block(false);h.external(latest);h.signal('storage');h.click('[data-storage-load]');assert.match(h.$('#toast').textContent,/백업을 먼저/);assert.equal(h.$('[data-work-expression]').value,'x+88');
  const original=URL.createObjectURL;let blob;URL.createObjectURL=value=>{blob=value;return 'blob:test';};
  try{h.click('[data-backup-download]');}finally{URL.createObjectURL=original;}
- const backedUp=parseBackup(await blob.text());assert.equal(backedUp.rows.at(-1).value.replace(/\s/g,''),'x+77');
+ const backedUp=parseBackup(await blob.text());assert.equal(backedUp.auxiliary[0].rows[0].condition,'y > 77');
  h.click('[data-storage-load]');assert.deepEqual(h.data(),latest);assert.equal(h.$('[data-work-expression]').value,'x+88');h.click('[data-input-save]');assert.equal(h.data().rows.length,latest.rows.length+1);assert.deepEqual(h.data().rows.slice(0,-1),latest.rows);
 });
 
@@ -122,4 +122,14 @@ test('failed append applying an auxiliary preserves the original selected sheet 
  h.click('[data-aux-apply]');const button=h.$('[data-aux-confirm]');assert(!button.disabled);
  h.block(true);h.click('[data-aux-confirm]');assert.equal(h.raw(),raw);assert.equal(h.$('[data-aux-confirm]'),button);assert.equal(h.$('[data-sheet="aux-1"]').getAttribute('aria-selected'),'true');assert.match(h.$('.work-task-error').textContent,/풀이 줄을 추가하지 않았습니다/);assert(h.$('[data-history-undo]').disabled);
  h.block(false);h.click('[data-aux-confirm]');assert.equal(h.data().rows.length,3);assert.equal(h.data().activeAuxId,null);h.click('[data-history-undo]');assert.equal(h.raw(),raw);
+});
+
+
+test('failed independent start keeps draft, old auxiliary and full undo capacity until one successful retry',async()=>{
+ const h=await setup();for(let i=0;i<30;i++){h.click('[data-note-edit="0"]');h.$('[data-note-draft]').value='note '+i;h.click('[data-note-save]');}
+ h.click('[data-free-input]');await h.type('[data-work-expression]','x+77');h.click('[data-draft-context]');await h.type('[data-board-condition]','x ≥ 0');h.click('[data-board-save]');
+ const field=h.$('[data-work-expression]');field.setSelectionRange(1,3);const raw=h.raw(),before=h.data(),writes=h.writes();
+ h.block(true);h.click('[data-input-save]');assert.equal(h.raw(),raw);assert.equal(h.writes(),writes);assert.equal(h.$('[data-work-expression]'),field);assert.equal(field.value,'x+77');assert.equal(field.selectionStart,1);assert.equal(field.selectionEnd,3);assert.equal(h.$('[data-sheet="aux-1"]').getAttribute('aria-selected'),'true');assert.match(h.$('.work-task-error').textContent,/새 풀이를 시작하지 않았습니다/);
+ h.block(false);h.click('[data-input-save]');const saved=h.data();assert.equal(h.writes(),writes+1);assert.equal(saved.rows.length,before.rows.length+1);assert.deepEqual(saved.rows.slice(0,-1),before.rows);assert.deepEqual(saved.auxiliary,before.auxiliary);assert.equal(saved.auxSequence,before.auxSequence);assert.equal(saved.activeAuxId,null);assert.equal(saved.rows.at(-1).condition,'x ≥ 0');assert.equal(saved.rows.at(-1).parent,undefined);
+ h.click('[data-history-undo]');assert.deepEqual(h.data(),before);let available=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');available++;}assert.equal(available,29);
 });

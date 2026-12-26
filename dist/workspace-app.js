@@ -152,8 +152,14 @@ function startFreeSolution(value,context=null){
 }
 function startIndependentSolution(row,expanded=true){
  if(book.rows.length>=300)throw Error('본식에는 300줄까지 저장됩니다. 백업 파일이나 풀이 복사로 보관하세요.');
- checkpoint();book.rows.push(row);book.active=book.rows.length-1;state=book;activeAuxId=null;
- historyStart=null;selectionView=null;dockExpanded=expanded;suppressRepeatedInputClick=true;save();render();
+ if(!storageCurrent())throw Error(STORAGE_CHANGED);
+ // Commit the new independent row before leaving the current input or sheet.
+ const previous={book,state,activeAuxId,saveFailed},snapshot=JSON.stringify(book);
+ book=JSON.parse(snapshot);book.rows.push(row);book.active=book.rows.length-1;state=book;activeAuxId=null;
+ try{if(!save())throw Error(storageConflict?STORAGE_CHANGED:'저장하지 못해 새 풀이를 시작하지 않았습니다. 입력 내용은 그대로입니다. 같은 버튼으로 다시 시도하세요.');}
+ catch(err){({book,state,activeAuxId,saveFailed}=previous);storageNotice();throw err;}
+ history.push({book:snapshot,view:null});if(history.length>30)history.shift();
+ historyStart=null;selectionView=null;dockExpanded=expanded;suppressRepeatedInputClick=true;render();
  const focus=$(`[data-work-row="${book.active}"]`);focus?.focus();focus?.scrollIntoView?.({block:'nearest'});
 }
 const editor=createDirectEditor({

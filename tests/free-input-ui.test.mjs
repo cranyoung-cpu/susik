@@ -140,8 +140,9 @@ test('double confirmation adds one row and the main 300-row limit keeps drafts a
 test('storage failure retains the free solution for retry and backup, without overwriting the saved notebook',async()=>{
  const h=await setup(),{click,type,$,data}=h,before=data();
  click('[data-free-input]');await type('x+777');h.block(true);click('[data-input-save]');
- assert.match($('[data-storage-status]').textContent,/저장하지 못/);assert.deepEqual(data(),before);assert.match($('[data-work-rows]').textContent,/777/);
- click('[data-free-input]');assert.match($('[data-storage-status]').textContent,/저장하지 못/);click('[data-task-close]');h.block(false);click('[data-save-retry]');
+ const draft=$('[data-work-expression]');assert.match($('.work-task-error').textContent,/새 풀이를 시작하지 않았습니다/);assert.deepEqual(data(),before);assert.doesNotMatch($('[data-work-rows]').textContent,/777/);assert.equal(draft.value,'x+777');assert(!draft.disabled);assert(!$('[data-input-save]').disabled);
+ const original=URL.createObjectURL;let blob;URL.createObjectURL=value=>{blob=value;return 'blob:test';};try{click('[data-backup-download]');}finally{URL.createObjectURL=original;}assert.deepEqual(parseBackup(await blob.text()),before);assert.equal($('[data-work-expression]'),draft);assert.equal(draft.value,'x+777');
+ h.block(false);click('[data-input-save]');
  assert.equal(data().rows.length,before.rows.length+1);assertClean(data().rows.at(-1));assert(!h.document.querySelector('.work-storage.is-error'));assert.deepEqual(parseBackup(serializeBackup(data())),data());
 });
 
