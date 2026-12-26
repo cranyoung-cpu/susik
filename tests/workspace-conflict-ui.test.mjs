@@ -80,3 +80,17 @@ test('failed backup replacement preserves the selected file, notebook, and full 
  // Successful restore consumes one undo slot; the failed one must not consume another.
  let available=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');available++;}assert.equal(available,29);
 });
+
+test('undo write failure keeps current notebook, draft and history entry available for retry in both entry points',async()=>{
+ for(const backupRoute of [false,true]){
+  const h=await setup(),old=h.data();
+  if(backupRoute){
+   const backup=serializeBackup(nextBook(old));h.click('[data-backup-open]');Object.defineProperty(h.$('[data-backup-file]'),'files',{value:[{name:'backup.json',size:backup.length,text:async()=>backup}]});h.$('[data-backup-file]').dispatchEvent(new h.window.Event('change',{bubbles:true}));await new Promise(r=>setImmediate(r));h.click('[data-backup-restore]');
+  }else{h.click('[data-note-edit="0"]');h.$('[data-note-draft]').value='updated';h.click('[data-note-save]');h.click('[data-free-input]');await h.type('[data-work-expression]','x+7');h.$('[data-work-expression]').setSelectionRange(1,3);}
+  const raw=h.raw(),action=backupRoute?'[data-backup-undo]':'[data-history-undo]',button=h.$(action),field=backupRoute?null:h.$('[data-work-expression]'),writes=h.writes();
+  h.block(true);h.click(action);assert.equal(h.raw(),raw);assert.equal(h.writes(),writes);assert.equal(h.$(action),button);assert(!button.disabled);assert.match(h.$('.work-task-error').textContent,/실행 취소하지 않았습니다/);
+  if(field){assert.equal(h.$('[data-work-expression]'),field);assert.equal(field.value,'x+7');assert.equal(field.selectionStart,1);assert.equal(field.selectionEnd,3);}
+  h.block(false);h.click(action);assert.deepEqual(h.data(),old);assert(h.$('[data-history-undo]').disabled);
+  if(field)assert.equal(h.$('[data-work-expression]').value,'x+7');
+ }
+});

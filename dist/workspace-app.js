@@ -150,7 +150,19 @@ const editor=createDirectEditor({
  onUndo:undo,onReset:resetSolution,onPrevious:()=>navigate(-1),onNext:()=>navigate(1),onSelection:showOperations,onExpanded:value=>{dockExpanded=value;},onToggle:toggleTools,onOpen:openTools,onInput:()=>openInput(),onSubstitute:({definition,source})=>openSubstitution(definition,source)
 });
 function operationTitle(op){return ({sum:'합으로 변형',product:'곱으로 변형',factor:'공통인수로 묶기',group:'괄호로 묶기',power:'지수 나누기',powerForm:'거듭제곱으로 변형',replace:'직접 변형',expand:'부분 전개',square:'완전제곱식 만들기',remainder:'나머지 남겨 묶기',cancel:'약분',common:'통분',substitute:'치환',restore:'복원',reorder:'항 순서 바꾸기'})[op]||'식 변형';}
-function undo(){if(!storageCurrent()||!history.length)return;const freeInput=retainFreeInput(),previous=history.pop();book=JSON.parse(previous.book);activeAuxId=book.activeAuxId||null;state=book.auxiliary?.find(a=>a.id===activeAuxId)||book;historyStart=null;save();render(previous.view);resumeFreeInput(freeInput);}
+function undo(){
+ if(!storageCurrent()||!history.length)return;
+ const freeInput=retainFreeInput(),previous=history.at(-1),currentState={book,state,activeAuxId,historyStart,saveFailed};
+ book=JSON.parse(previous.book);activeAuxId=book.activeAuxId||null;state=book.auxiliary?.find(a=>a.id===activeAuxId)||book;historyStart=null;
+ if(!save()){
+  ({book,state,activeAuxId,historyStart,saveFailed}=currentState);
+  storageNotice();
+  const message=storageConflict?STORAGE_CHANGED:'저장하지 못해 실행 취소하지 않았습니다. 현재 풀이와 실행 취소 기록은 그대로입니다. 다시 시도하세요.';
+  if($('.work-task-error')&&!taskCollapsed)error(message);else toast(message);
+  return;
+ }
+ history.pop();render(previous.view);resumeFreeInput(freeInput);
+}
 function navigate(delta){if(!storageCurrent())return;const i=adjacentRowIndex(state,delta);if(i<0)return;state.active=i;save();render();}
 
 
