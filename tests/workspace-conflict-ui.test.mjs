@@ -159,3 +159,16 @@ test('advanced calculation failure preserves inputs and full undo capacity until
  h.click('[data-history-undo]');assert.deepEqual(h.data(),before);let available=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');available++;}assert.equal(available,29);
  }
 });
+
+test('failed note save retains full undo history and editable draft until successful retry',async()=>{
+ for(const from of ['main','aux-1'])for(const retry of [false,true]){
+  const book=fixture();book.activeAuxId=from==='main'?null:from;book.active=0;
+  const h=await setup(book);
+  for(let i=0;i<30;i++){h.click('[data-note-edit="0"]');h.$('[data-note-draft]').value='note '+i;h.click('[data-note-save]');}
+  h.click('[data-note-edit="0"]');const field=h.$('[data-note-draft]');field.value='pending note';const before=h.raw(),writes=h.writes();
+  h.block(true);h.click('[data-note-save]');assert.equal(h.raw(),before);assert.equal(h.writes(),writes);assert.equal(h.$('[data-note-draft]'),field);assert.equal(field.value,'pending note');assert.match(h.$('.work-task-error').textContent,/같은 버튼으로 다시 시도/);
+  h.block(false);if(!retry){h.click('[data-task-close]');let count=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');count++;}assert.equal(count,30);const original=h.data();assert.equal((from==='main'?original:original.auxiliary[0]).rows[0].note,from==='main'?'본식 설명':'보조 설명');continue;}h.click('[data-note-save]');assert.equal(h.writes(),writes+1);const saved=h.data();assert.equal((from==='main'?saved:saved.auxiliary[0]).rows[0].note,'pending note');
+  h.click('[data-history-undo]');assert.equal(h.raw(),before);let available=0;while(!h.$('[data-history-undo]').disabled){h.click('[data-history-undo]');available++;}assert.equal(available,29);
+  const restored=h.data();assert.equal((from==='main'?restored:restored.auxiliary[0]).rows[0].note,'note 0');
+ }
+});
