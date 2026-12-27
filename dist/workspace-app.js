@@ -641,6 +641,7 @@ function saveCaseResult(){
 function openBalance(options={}){const raw=current().value,inequality=hasInequality(raw),parsed=inequality?parseWorkspaceFormula(raw):equationInfo(raw);task={kind:'balance',raw,inequality,mode:options.mode||'add',operand:'',side:options.side??0,selected:options.selected||[],operandPicks:[],manual:false,tab:'number',simplify:true,terms:equationTerms(inequality?parsed.parts.join(' = '):raw),suggestions:inequality?[]:balanceSuggestions(raw)};drawBalance();}
 function pickBalanceOperand(){const t=task;const values=t.operandPicks.map(key=>{const [side,id]=key.split(':').map(Number);return t.terms[side][id].value;});t.operand=values.length===1?values[0]:values.map(v=>`(${v})`).join('+');}
 function operandTerms(t){return `<p class="work-tip">양변에 적용할 항을 누르세요. 여러 항을 고르면 합으로 사용합니다.</p><div class="balance-operand-sides">${t.terms.map((list,side)=>`<section><small>${side===0?'좌변의 항':'우변의 항'}</small><div class="balance-terms">${list.map(v=>`<button data-operand-term="${side}:${v.id}" aria-pressed="${t.operandPicks.includes(`${side}:${v.id}`)}">${directMath(v.label)}</button>`).join('')}</div></section>`).join('')}</div>`;}
+function redrawBalanceControl(button,attribute){const value=button.getAttribute(attribute),scroll=$(".work-task-body")?.scrollTop||0;drawBalance();const body=$(".work-task-body");if(body)body.scrollTop=scroll;const replacement=[...app.querySelectorAll("["+attribute+"]")].find(el=>el.getAttribute(attribute)===value);(replacement||$("[data-balance-apply]:not([disabled])")||$("[data-task-close]"))?.focus({preventScroll:true});}
 function drawBalance(){const t=task,needs=['add','subtract','multiply','divide'].includes(t.mode),suggestions=t.suggestions.map((s,i)=>({s,i})).filter(v=>v.s.operation===t.mode),quick=['1','-1','2','-2'],title=BALANCE_GROUPS.flatMap(g=>g.modes).find(([id])=>id===t.mode)?.[1]||'양변 계산';
  showTask((t.inequality?'부등식 양변조작 · ':'양변조작 · ')+title,`
  ${t.inequality?`<p class="work-tip">${REAL_INEQUALITY_SCOPE}인 범위에서 적용합니다. 조건 메모·양화사 기록을 증명이나 부호 판정으로 사용하지 않습니다.</p>`:''}
@@ -988,15 +989,15 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-operation-group')){operationGroup[operationPage]=b.dataset.operationGroup;if(operationPage==='expression'){task.category=b.dataset.operationGroup;drawLaws();}else showEquationPage();}
  if(b.hasAttribute('data-equation-mode'))openBalance({mode:b.dataset.equationMode,side:selectionView.side||0,selected:selectionView.scoped?[]:[...selectionView.selected]});
  if(b.dataset.selectedBalance==='transpose')openBalance({mode:'transpose',side:selectionView.side||0,selected:[...selectionView.selected]});
- if(b.hasAttribute('data-operand-term')){const key=b.dataset.operandTerm;task.operandPicks=task.operandPicks.includes(key)?task.operandPicks.filter(k=>k!==key):[...task.operandPicks,key];pickBalanceOperand();drawBalance();}
+ if(b.hasAttribute('data-operand-term')){const key=b.dataset.operandTerm;task.operandPicks=task.operandPicks.includes(key)?task.operandPicks.filter(k=>k!==key):[...task.operandPicks,key];pickBalanceOperand();redrawBalanceControl(b,'data-operand-term');}
  if(b.hasAttribute('data-history-page'))renderHistory(+b.dataset.historyPage);
- if(b.hasAttribute('data-balance-value')){task.operand=b.dataset.balanceValue;task.operandPicks=[];drawBalance();}
- if(b.hasAttribute('data-balance-suggest')){const s=task.suggestions[+b.dataset.balanceSuggest];task.mode=s.operation;task.operand=s.operand;task.operandPicks=[];drawBalance();}
+ if(b.hasAttribute('data-balance-value')){task.operand=b.dataset.balanceValue;task.operandPicks=[];redrawBalanceControl(b,'data-balance-value');}
+ if(b.hasAttribute('data-balance-suggest')){const s=task.suggestions[+b.dataset.balanceSuggest];task.mode=s.operation;task.operand=s.operand;task.operandPicks=[];redrawBalanceControl(b,'data-balance-suggest');}
  if(b.hasAttribute('data-balance-manual')){task.manual=!task.manual;drawBalance();const f=$('[data-balance-input]');f?.focus();f?.setSelectionRange?.(0,f.value.length);}
  if(b.hasAttribute('data-balance-pad-tab')){task.tab=b.dataset.balancePadTab;preservePadTabFocus(b,()=>{$('[data-balance-pad]').innerHTML=inputPad('balance',task.tab);});measureTask();}
  if(b.hasAttribute('data-balance-key')){const f=$('[data-balance-input]');pressInputKey(f,b.dataset.balanceKey,160);task.operand=f.value;task.operandPicks=[];previewBalance();}
- if(b.hasAttribute('data-balance-side')){task.side=+b.dataset.balanceSide;task.selected=[];drawBalance();}
- if(b.hasAttribute('data-balance-term')){const i=+b.dataset.balanceTerm;task.selected=task.selected.includes(i)?task.selected.filter(v=>v!==i):[...task.selected,i];drawBalance();}
+ if(b.hasAttribute('data-balance-side')){task.side=+b.dataset.balanceSide;task.selected=[];redrawBalanceControl(b,'data-balance-side');}
+ if(b.hasAttribute('data-balance-term')){const i=+b.dataset.balanceTerm;task.selected=task.selected.includes(i)?task.selected.filter(v=>v!==i):[...task.selected,i];redrawBalanceControl(b,'data-balance-term');}
  if(b.hasAttribute('data-balance-apply')){clearTimeout(taskTimer);previewBalance();applyBalance();}
  if(b.hasAttribute('data-equation-case'))openCase(+b.dataset.equationCase);
  if(b.hasAttribute('data-case-continue'))continueCase();
