@@ -288,3 +288,39 @@ test('touch keypad subscripts edit, undo, save and restore alongside superscript
  reloaded.click('[data-direct-open-input]');assert.equal(reloaded.$('[data-work-expression]').value,'a_2 ^ 2');
  await reloaded.type('a_1+a^1');assert(!reloaded.$('[data-input-save]').disabled);reloaded.click('[data-task-close]');assert.deepEqual(reloaded.data(),saved);
 });
+
+for(const touch of [false,true])test(`explicit expression keyboard choice survives new lines, cancel and failed writes only in this page (touch=${touch})`,async()=>{
+ const h=await setup(notebook(),touch),before=h.data(),writes=h.writes();
+ function mode(system){
+  const f=h.$('[data-work-expression]'),button=h.$('[data-work-keyboard]');
+  assert.equal(f.getAttribute('inputmode'),system?'text':'none');
+  assert.equal(f.hasAttribute('readonly'),touch&&!system);
+  assert.equal(button.getAttribute('aria-pressed'),String(system));
+  assert.equal(button.textContent,system?'수식 키패드':'기기 자판');
+  assert.equal(h.$('[data-work-pad]').hidden,system);
+ }
+ h.click('[data-free-input]');mode(false);h.click('[data-work-keyboard]');mode(true);h.click('[data-task-close]');
+ h.click('[data-free-input]');mode(true);assert.equal(h.writes(),writes);
+ await h.type('x^2+5x+6');h.click('[data-input-type="matrix"]');h.click('[data-input-type="expression"]');mode(true);
+ h.block(true);h.click('[data-input-save]');mode(true);assert.deepEqual(h.data(),before);assert.equal(h.$('[data-work-expression]').value,'x^2+5x+6');
+ h.block(false);h.click('[data-input-save]');assertClean(h.data().rows.at(-1));
+ h.click('[data-direct-open-input]');mode(true);await h.type('(x+2)(x+3)');h.click('[data-input-save]');
+ const saved=h.data();assert.equal(saved.rows.length,before.rows.length+2);assert(isManualRow(saved.rows.at(-1)));
+ assert.deepEqual(parseBackup(serializeBackup(saved)),saved);assert.doesNotMatch(JSON.stringify(saved),/keyboard/i);
+ h.click('[data-new-aux]');mode(true);h.click('[data-work-keyboard]');mode(false);h.click('[data-task-close]');
+ h.click('[data-free-input]');mode(false);h.click('[data-work-key="7"]');assert.equal(h.$('[data-work-expression]').value,'7');assert.deepEqual(h.data(),saved);
+ h.click('[data-work-keyboard]');h.click('[data-task-close]');
+ const fresh=await setup(saved,touch);fresh.click('[data-free-input]');assert.equal(fresh.$('[data-work-keyboard]').getAttribute('aria-pressed'),'false');
+});
+
+test('backup restoration changes the notebook without importing or clearing an expression keyboard choice',async()=>{
+ const h=await setup(notebook(),true),before=h.data(),other=notebook('aux-1'),backup=serializeBackup(other);
+ h.click('[data-free-input]');h.click('[data-work-keyboard]');h.click('[data-task-close]');
+ h.click('[data-backup-open]');const file=h.$('[data-backup-file]');
+ Object.defineProperty(file,'files',{value:[{name:'backup.json',size:backup.length,text:async()=>backup}]});
+ file.dispatchEvent(new h.window.Event('change',{bubbles:true}));await new Promise(r=>setImmediate(r));
+ h.click('[data-backup-restore]');assert.deepEqual(h.data(),parseBackup(backup));
+ h.click('[data-free-input]');assert.equal(h.$('[data-work-expression]').getAttribute('inputmode'),'text');h.click('[data-task-close]');
+ h.click('[data-history-undo]');assert.deepEqual(h.data(),before);
+ h.click('[data-free-input]');assert.equal(h.$('[data-work-expression]').getAttribute('inputmode'),'text');
+});

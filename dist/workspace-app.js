@@ -85,10 +85,10 @@ function loadLatestWorkspace(){
  if(task&&!(task.kind==='input'&&task.mode==='free')){error('작성 중인 내용을 복사해 보관한 뒤 이 입력창을 닫아 주세요. 자유 수식 초안은 최신 기록을 불러와도 유지됩니다.');return;}
  if($('[data-work-condition]')?.value!==(current().condition||'')){toast('아직 저장하지 않은 조건 입력이 있습니다. 내용을 복사해 보관한 뒤 원래 값으로 되돌려 주세요.');return;}
  if(saveFailed&&persistence.changed(book)&&conflictBackup!==JSON.stringify(book)){toast('이 화면에 저장하지 못한 풀이가 있습니다. 현재 화면 백업을 먼저 내려받아 주세요.');return;}
- const draft=task?captureInputDraft():null,systemKeyboard=task?.systemKeyboard,back=taskReturn;
+ const draft=task?captureInputDraft():null,back=taskReturn;
  const latest=persistence.latest();book=latest;activeAuxId=book.activeAuxId||null;state=book.auxiliary?.find(a=>a.id===activeAuxId)||book;
  history=[];historyStart=null;selectionView=null;storageConflict=false;saveFailed=false;conflictBackup=null;render();
- if(draft){openInput('free',draft);taskReturn=back;if(systemKeyboard)toggleExpressionKeyboard();}
+ if(draft){openInput('free',draft);taskReturn=back;}
  toast('최신 기록을 불러왔습니다. 자유 수식 초안은 유지하며 이전 화면의 실행 취소는 이어지지 않습니다.');
 }
 function withStorageLock(action){
@@ -659,9 +659,9 @@ function previewBalance(){const t=task;t.change=null;error('');const shown=$('.b
 function applyBalance(){if(!task.change||task.raw!==current().value)return;const parent=current(),c=task.change,added=c.steps[0].conditions.filter(v=>!(parent.assumptions||[]).includes(v)),assumptions=[...new Set([...(parent.assumptions||[]),...added])],pendingCases=[...(parent.pendingCases||[])];if(c.branch)pendingCases.push(captureZeroCase(c.branch,parent));const condition=[parent.condition,added.join(' · ')].filter(Boolean).join('; ');append(c.steps.map(s=>({...s,condition,assumptions,pendingCases,...(task.inequality?{conditions:[...new Set([...(parent.conditions||[]),...s.conditions])]}:{})})));}
 function retainFreeInput(){
  if(task?.kind==='remove-row')return task.freeInput||null;
- return task?.kind==='input'&&task.mode==='free'?{draft:captureInputDraft(),systemKeyboard:task.systemKeyboard,back:taskReturn}:null;
+ return task?.kind==='input'&&task.mode==='free'?{draft:captureInputDraft(),back:taskReturn}:null;
 }
-function resumeFreeInput(saved){if(!saved)return;openInput('free',saved.draft);taskReturn=saved.back;if(saved.systemKeyboard)toggleExpressionKeyboard();}
+function resumeFreeInput(saved){if(!saved)return;openInput('free',saved.draft);taskReturn=saved.back;}
 function captureInputDraft(){
  const f=$('[data-work-expression]');
  return {mode:task.mode,value:f.value,tab:task.tab,context:task.context,recoveryDisabled:task.recoveryDisabled,inputHistory:task.inputHistory?.snapshot(),selection:{start:f.selectionStart,end:f.selectionEnd,direction:f.selectionDirection}};
@@ -669,18 +669,20 @@ function captureInputDraft(){
 function writingLessonLink(href,label){
  return `<p class="work-writing-lesson"><a data-writing-lesson href="${href}" target="_blank" rel="noopener">${label} · 새 탭</a><small>읽은 뒤 원래 작업실 탭에서 이어 쓰세요.</small></p>`;
 }
+// Page-local expression preference. Board and answer keyboards are independent.
+let expressionSystemKeyboard=false;
 function openInput(mode='line',draft=null){
  if(recoveryCandidate){toast('먼저 보관된 초안을 복구하거나 버려 주세요.');return;}
  const free=mode==='free',auxiliary=mode==='auxiliary',practice=mode==='line'?currentPractice():null,selected=!current().displayLatex&&(selectionView?.selected?.length||selectionView?.scoped);
  const seed=draft?.value??(free?'':auxiliary?(selected?editor.transformContext().raw:''):current().displayLatex?'':current().value);
- clearTimeout(taskTimer);task={kind:'input',mode,raw:current().value,tab:draft?.tab||'number',context:draft?.context||null,systemKeyboard:false,recoverable:Boolean(practice),recoveryDisabled:Boolean(draft?.recoveryDisabled||draft?.context),recoverySource:practice?draftSource():null};
+ clearTimeout(taskTimer);task={kind:'input',mode,raw:current().value,tab:draft?.tab||'number',context:draft?.context||null,systemKeyboard:expressionSystemKeyboard,recoverable:Boolean(practice),recoveryDisabled:Boolean(draft?.recoveryDisabled||draft?.context),recoverySource:practice?draftSource():null};
  showTask(free?'자유 수식 작성':auxiliary?'보조 식 쓰기':practice?'이 문제의 풀이 줄 추가':'수식 작성 · 새 줄',`<div class="work-expression-entry"><label class="work-input-label" for="work-expression">수식 · LaTeX</label><div><input id="work-expression" data-work-expression inputmode="none" autocomplete="off" spellcheck="false" maxlength="2000" value="${esc(seed)}" placeholder="예: (x+1)/2 또는 x^2=4" aria-describedby="work-input-guide work-input-draft work-input-history-guide work-input-error"><button type="button" data-work-keyboard aria-pressed="false" title="기기 자판으로 문자·LaTeX 입력">기기 자판</button></div></div><div class="work-input-history" role="group" aria-label="작성 중인 수식 입력 이력"><button type="button" data-input-undo disabled>입력 되돌리기</button><button type="button" data-input-redo disabled>입력 다시하기</button></div><p id="work-input-history-guide" class="work-tip">이 입력칸의 글자·커서만 복원합니다. 풀이 기록의 실행 취소는 풀이 관리에서 합니다.</p>${auxiliary?'<div class="work-aux-input-actions"><button data-aux-use-current>현재 식 가져오기</button><span>본식은 그대로 두고 따로 계산합니다.</span></div>':''}<p id="work-input-guide" class="work-input-guide">아래첨자 <code>a_1</code> · 위첨자 <code>a^1</code><br>분수 <code>(x+1)/2</code> · 지수 <code>x^(2+1)</code> · 부등식 <code>x+1≤3</code><br>문자·기호 탭의 aₙ으로 아래첨자를 넣고 →로 빠져나오세요. 위첨자는 xʸ를 사용합니다. 여러 항은 괄호로 묶으세요.</p><p id="work-input-draft" class="work-input-draft">${free?'새 풀이 시작을 눌러 입력한 식을 저장하세요.':auxiliary?'보조 식 시작을 눌러 따로 계산할 식을 저장하세요.':practice?'풀이 줄 추가를 눌러 이 문제의 계산을 이어 가세요.':'수식 기록을 눌러 다음 줄을 저장하세요.'} 닫으면 초안은 저장되지 않습니다.</p><div data-input-preview class="work-input-preview" aria-label="수식 미리보기"></div><div data-work-pad>${inputPad('work',task.tab,true)}</div><details class="work-expression-options"><summary>입력 도움말 · 전용 계산</summary>${typeTabs('expression')}<button class="btn small" data-draft-context>조건·치환 보드${task.context?' · 설정됨':''}</button>${free?'<p class="work-tip">이전 풀이와 보조 식은 그대로 남습니다. 새 풀이의 조건·치환은 여기에서 새로 설정하세요.</p>':''}<p class="work-tip">${free?'조건·정의는 위 보드에서 초안에 설정하거나 시작한 뒤 기록할 수 있습니다. 직접 입력한 식과 조건은 자동 검증하지 않습니다.':'새로 작성한 줄은 앞줄과 동치인지 확인하지 않습니다. 같은 식으로 고치려면 항 선택 → 치환·직접 → 직접 변형을 사용하세요.'} 함수 탭에서 sin · log · e · π 등을 넣을 수 있습니다. 문자·LaTeX를 직접 쓰거나 붙여넣으려면 기기 자판을 선택하세요.</p>${inputHelp()}</details>`,`<button class="primary" data-input-save>${free?'새 풀이 시작':auxiliary?'보조 식 시작':practice?'풀이 줄 추가':'수식 기록'}</button>`,free);
  $('.work-task').classList.add('work-expression-task');
  $('[data-work-pad]').insertAdjacentHTML('afterend',writingLessonLink('/learn/','수식·조건 해설'));
  $('.work-task-error').id='work-input-error';
- const f=$('[data-work-expression]'),touch=window.matchMedia?.('(pointer: coarse)').matches||false;
+ const f=$('[data-work-expression]');
  if(free)task.updateBrackets=mountBracketHighlight(f);
- const selection=draft?.selection;setInputKeyboard(f,false,touch);f.focus({preventScroll:true});f.setSelectionRange?.(selection?.start??0,selection?.end??f.value.length,selection?.direction||'none');
+ const selection=draft?.selection;applyExpressionKeyboard(f);f.focus({preventScroll:true});f.setSelectionRange?.(selection?.start??0,selection?.end??f.value.length,selection?.direction||'none');
  const owner=task;
  task.inputHistory=mountInputHistory(f,{state:draft?.inputHistory,onChange:()=>{if(task===owner)previewInput();},onState:()=>{if(task===owner)updateInputHistoryControls();}});
  updateInputHistoryControls();previewInput();
@@ -695,10 +697,18 @@ function updateInputHistoryControls(){
  $('[data-input-undo]').disabled=!h.canUndo;$('[data-input-redo]').disabled=!h.canRedo;
  if(h.composing){clearTimeout(taskTimer);$('[data-input-save]').disabled=true;}
 }
+function applyExpressionKeyboard(f){
+ const system=task.systemKeyboard;
+ setInputKeyboard(f,system,window.matchMedia?.('(pointer: coarse)').matches||false);
+ $('[data-work-pad]').hidden=system;
+ const button=$('[data-work-keyboard]');
+ button.textContent=system?'수식 키패드':'기기 자판';
+ button.title=system?'수식 키패드로 입력':'기기 자판으로 문자·LaTeX 입력';
+ button.setAttribute('aria-pressed',String(system));
+}
 function toggleExpressionKeyboard(){
  const f=$('[data-work-expression]'),start=f.selectionStart,end=f.selectionEnd,direction=f.selectionDirection,system=!task.systemKeyboard;
- task.systemKeyboard=system;f.blur();setInputKeyboard(f,system,window.matchMedia?.('(pointer: coarse)').matches||false);
- $('[data-work-pad]').hidden=system;const button=$('[data-work-keyboard]');button.textContent=system?'수식 키패드':'기기 자판';button.setAttribute('aria-pressed',String(system));
+ expressionSystemKeyboard=system;task.systemKeyboard=system;f.blur();applyExpressionKeyboard(f);
  f.focus({preventScroll:true});f.setSelectionRange?.(start,end,direction);updateInputPosition(f,true);measureTask();
 }
 
@@ -717,7 +727,7 @@ function openContextBoard(owner=null){
  const base=owner?.context||(owner?.mode==='free'?{}:current());
  task={kind:'context-board',owner,row:current(),sheet:state,mode:'condition',tab:'number',systemKeyboard:false,selections:{},context:{condition:base.condition||'',bindings:{...(base.bindings||{})},logicStatements:JSON.parse(JSON.stringify(base.logicStatements||[]))},condition:base.condition||'',definition:'',recordOnly:false,domain:'',meaning:''};drawContextBoard();
 }
-function resumeBoardInput(owner,context=owner.context){openInput(owner.mode,{...owner,context});if(owner.systemKeyboard)toggleExpressionKeyboard();}
+function resumeBoardInput(owner,context=owner.context){openInput(owner.mode,{...owner,context});}
 function renderBoardLogicRecords(){
  const host=$('[data-board-logic-records]'),open=host.querySelector('details')?.open,records=task.context.logicStatements;
  host.innerHTML=records.length?`<details${open?' open':''}><summary>기호 기록 ${records.length}개 · 보드 저장 시 함께 반영</summary>${records.map((v,i)=>`<p class="work-logic-formula">${esc(v.formula)}</p><button class="btn small" data-board-logic-edit="${i}">${i+1}번째 기호 편집</button>`).join('')}</details>`:'';
@@ -923,7 +933,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-draft-recover')){if(task||recoverySource!==draftSource()){toast('현재 입력을 마치거나 원래 연습의 줄을 확인해 주세요.');return;}const draft=recoveryCandidate;recoveryCandidate=null;recoverySource=null;$('[data-draft-recovery]')?.remove();openInput('line',draft);return;}
  if(b.hasAttribute('data-note-edit')){if(guardFoldedNote(+b.dataset.noteEdit,true))return;if((task?.kind==='context-board'||taskCollapsed&&task?.kind==='input')&&preserveWritingTask())return;state.active=+b.dataset.noteEdit;save();render();openNote();}
  if(b.hasAttribute('data-context-board'))openContextBoard();
- if(b.hasAttribute('data-draft-context')){if(!excludePracticeDraft())return;openContextBoard({...captureInputDraft(),systemKeyboard:task.systemKeyboard});}
+ if(b.hasAttribute('data-draft-context')){if(!excludePracticeDraft())return;openContextBoard(captureInputDraft());}
  if(b.hasAttribute('data-board-mode')){if(task.mode===b.dataset.boardMode)return;const keyboard=e.detail===0&&document.activeElement===b;stashContextBoard();task.mode=b.dataset.boardMode;drawContextBoard();if(keyboard)focusBoardModeTab(boardModeTabs().find(tab=>tab.dataset.boardMode===task.mode));}
  if(b.hasAttribute('data-board-fix'))focusBoardIssue();
  if(b.hasAttribute('data-board-keyboard'))toggleBoardKeyboard();
