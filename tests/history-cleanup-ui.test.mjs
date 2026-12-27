@@ -90,3 +90,14 @@ test('inline condition changes immediately expose undo on main and auxiliary she
   h.click('[data-history-undo]');assert.deepEqual(h.data(),before);assert(h.$('[data-history-undo]').disabled);
  }
 });
+
+test('failed logic record removal retains all 30 undo checkpoints; retry is undoable',async()=>{
+ for(const aux of [false,true]){
+  const book=notebook();if(aux)book.activeAuxId='aux-1';const row=aux?book.auxiliary[0].rows[1]:book.rows[2];row.logicStatements=[{kind:'가정',domain:'x ∈ ℝ',formula:'x > 0',meaning:'x는 양수'}];
+  const h=await setup(book),before=h.data();for(let i=0;i<30;i++){const f=h.$('[data-work-condition]');f.value='condition '+i;f.onchange({target:f});}
+  const saved=h.data();h.block(true);h.click('[data-logic-remove="0"]');assert.deepEqual(h.data(),saved);assert.equal(h.$('[data-storage-status]').dataset.noticeState,'saved');assert.match(h.$('#toast').textContent,/삭제 내용을 저장하지 못/);assert(h.$('[data-logic-remove="0"]'));
+  h.block(false);for(let i=0;i<30;i++){assert(!h.$('[data-history-undo]').disabled);h.click('[data-history-undo]');}assert.deepEqual(h.data(),before);assert(h.$('[data-history-undo]').disabled);
+  h.block(true);h.click('[data-logic-remove="0"]');assert.deepEqual(h.data(),before);h.block(false);h.click('[data-logic-remove="0"]');const removed=h.data();assert.deepEqual((aux?removed.auxiliary[0].rows[1]:removed.rows[2]).logicStatements,[]);assert(!h.$('[data-history-undo]').disabled);h.click('[data-history-undo]');assert.deepEqual(h.data(),before);
+  h.click('[data-logic-remove="0"]');const reloaded=await setup(h.data());assert.deepEqual(reloaded.data(),removed);assert.equal(reloaded.document.querySelector('[data-logic-remove="0"]'),null);
+ }
+});
