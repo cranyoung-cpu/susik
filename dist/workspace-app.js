@@ -122,6 +122,7 @@ function guardStorageAction(event){
 function startingState(){const origin=solutionOrigin(state.rows,state.active,startTitles);origin.value=tidyMath(origin.value,{keepGroups:origin.keepGroups});return origin;}
 function canReset(){return JSON.stringify(originSnapshot(current()))!==JSON.stringify(startingState());}
 function resetSolution(){if(!canReset())return;const origin=startingState();append([{...origin,origin,startNew:false,title:'원상복귀',explanation:'현재 풀이를 시작한 식과 조건·치환으로 돌아왔습니다. 이전 풀이 기록은 그대로 남아 있습니다.'}]);}
+function focusAppendedRow(){const row=$(`[data-work-row="${state.active}"]`);if(!row)return;row.focus({preventScroll:true});const rect=row.getBoundingClientRect(),limit=Math.min(window.innerHeight,$('.direct-dock')?.getBoundingClientRect().top??window.innerHeight);if(!Number.isFinite(rect.top)||!Number.isFinite(rect.bottom)||!Number.isFinite(limit))return;const offset=rect.top<0?rect.top:rect.bottom>limit?Math.min(rect.top,rect.bottom-limit+8):0;if(offset)window.scrollBy?.({top:offset,behavior:'instant'});}
 function append(steps,{mainIndex=null,dismissLinked=false}={}){
  if(!storageCurrent())return false;
  if((mainIndex===null?state:book).rows.length+steps.length>300){toast('한 작업장에는 300줄까지 저장됩니다. 풀이를 복사해 보관하세요.');return false;}
@@ -163,7 +164,7 @@ function startIndependentSolution(row,expanded=true){
  const focus=$(`[data-work-row="${book.active}"]`);focus?.focus();focus?.scrollIntoView?.({block:'nearest'});
 }
 const editor=createDirectEditor({
- onApply:change=>{if(change.raw!==current().value||change.rowIndex!==state.active)return false;return append(preserveOriginalDomain([{value:change.result,keepGroups:change.operation==='group',title:change.operation?operationTitle(change.operation):'직접 작성',explanation:describeOperation(change.operation),bindings:change.binding?{...(current().bindings||{}),t:change.binding}:current().bindings}]));},
+ onApply:change=>{if(change.raw!==current().value||change.rowIndex!==state.active)return false;const added=append(preserveOriginalDomain([{value:change.result,keepGroups:change.operation==='group',title:change.operation?operationTitle(change.operation):'직접 작성',explanation:describeOperation(change.operation),bindings:change.binding?{...(current().bindings||{}),t:change.binding}:current().bindings}]));if(added)focusAppendedRow();return added;},
  onPreview:({raw})=>originalDomainConditions(raw,current().bindings||{}),
  onUndo:undo,onReset:resetSolution,onPrevious:()=>navigate(-1),onNext:()=>navigate(1),onSelection:showOperations,onExpanded:value=>{dockExpanded=value;},onToggle:toggleTools,onOpen:openTools,onInput:()=>openInput(),onSubstitute:({definition,source})=>openSubstitution(definition,source)
 });
@@ -1020,7 +1021,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-input-undo'))task.inputHistory.undo();
  if(b.hasAttribute('data-input-redo'))task.inputHistory.redo();
  if(b.hasAttribute('data-work-key'))task.inputHistory.edit(()=>pressInputKey($('[data-work-expression]'),b.dataset.workKey));
- if(b.hasAttribute('data-input-save')){if(task?.kind!=='input')return;const p=parseWorkspaceFormula($('[data-work-expression]').value);if(task.mode==='free')startFreeSolution(p.value,task.context);else if(task.mode==='auxiliary')startAuxiliary(p.value,task.context);else{dockExpanded=true;const continuing=currentPractice()||state.caseWork;append([{...(continuing||hasInequality(p.value)?{conditions:current().conditions||[]}:{}),...task.context,startNew:!continuing,value:p.value,title:'직접 입력',explanation:describeOperation(null)}]);}}
+ if(b.hasAttribute('data-input-save')){if(task?.kind!=='input')return;const p=parseWorkspaceFormula($('[data-work-expression]').value);if(task.mode==='free')startFreeSolution(p.value,task.context);else if(task.mode==='auxiliary')startAuxiliary(p.value,task.context);else{dockExpanded=true;const continuing=currentPractice()||state.caseWork;if(append([{...(continuing||hasInequality(p.value)?{conditions:current().conditions||[]}:{}),...task.context,startNew:!continuing,value:p.value,title:'직접 입력',explanation:describeOperation(null)}])&&!continuing)focusAppendedRow();}}
  if(b.hasAttribute('data-sub-save')){if(task.raw!==current().value)throw Error('현재 줄이 바뀌었습니다. 다시 선택하세요.');append([substituteMany(task.source,current().bindings||{},$('[data-sub-name]').value,$('[data-sub-definition]').value)]);}
  if(b.hasAttribute('data-expand-all')){task.expansion=preserveOriginalDomain(task.expansion);showTask('전개 과정',`<div class="balance-preview">${task.expansion.map(s=>`<div>${directMath(task.ctx.resultFor(s.value))}</div><p>${esc(s.explanation)}</p>${s.conditions?.length?`<p>유지할 조건: ${esc(s.conditions.join(' · '))}</p>`:''}`).join('')}</div>`,'<button class="primary" data-expansion-apply>적용하기</button>');}
  if(b.hasAttribute('data-expansion-apply')){const ctx=task.ctx;append(task.expansion.map(s=>({...s,value:ctx.resultFor(s.value)})));}
