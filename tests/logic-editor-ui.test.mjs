@@ -82,3 +82,21 @@ test('rejected standalone logic saves at the history cap do not evict an older u
   h.click(auxiliary?'[data-logic-open]':'[data-logic-edit="0"]');h.input('[data-logic-predicate]','x > 101');h.input('[data-logic-meaning]','새 조건');h.block(true);h.click('[data-logic-save]');h.block(false);h.click('[data-logic-save]');assert.equal(row(h.data()).logicStatements[0].predicate,'x > 101');assert.equal(row(h.data()).logicStatements.length,1);
  }
 });
+
+test('role labels follow the draft selection and preserve the full solution without inferring legacy roles',async()=>{
+ const h=await setup(bookOf(source())),before=h.data(),formula=source().formula;h.click('[data-logic-edit="0"]');assert.match(h.$('[data-logic-preview] small').textContent,/가정 표기/);
+ for(const kind of ['정의','주장','가정']){h.change('[data-logic-kind]',kind);assert.equal(h.$('[data-logic-preview] small').textContent,kind+' 표기 · 참·거짓 미검증');assert.equal(h.$('[data-logic-preview] .work-logic-formula').textContent,formula);assert.deepEqual(h.data(),before);}
+ h.click('[data-task-close]');assert.deepEqual(h.data(),before);
+ const {exportWorkspace}=await import('../dist/workspace-export.js');const nested='∀f ∈ K[x] (∀r ∈ K ((f(r) = 0) ⇔ (∃q ∈ K[x] (f = (x−r)q))))';
+ const statements=['가정','정의','주장',undefined,'invalid'].map(kind=>({...logicStatement('K는 체',nested,'원문 뜻'),...(kind===undefined?{}:{kind})}));
+ const rows=[{value:'x+1',logicStatements:statements}],snapshot=JSON.stringify(rows),out=exportWorkspace(rows);
+ assert.deepEqual(out.match(/^(?:가정|정의|주장|종류 미지정) · 검증 안 됨$/gm),['가정','정의','주장','종류 미지정','종류 미지정'].map(kind=>kind+' · 검증 안 됨'));
+ assert.equal(out.split(nested).length-1,5);assert.equal(JSON.stringify(rows),snapshot);
+});
+test('legacy role is unspecified and preserved until explicitly selected',async()=>{
+ for(const kind of [undefined,'invalid']){
+  const v={...source()};if(kind===undefined)delete v.kind;else v.kind=kind;
+  const h=await setup(bookOf(v));h.click('[data-logic-edit="0"]');assert.equal(h.$('[data-logic-kind]').value,'');assert.match(h.$('[data-logic-preview] small').textContent,/종류 미지정/);h.click('[data-logic-save]');assert.equal(h.data().rows[0].logicStatements[0].kind,kind);
+  h.click('[data-logic-edit="0"]');h.change('[data-logic-kind]','정의');h.click('[data-logic-save]');assert.equal(h.data().rows[0].logicStatements[0].kind,'정의');
+ }
+});
