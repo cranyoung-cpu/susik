@@ -59,7 +59,7 @@ test('failed context save keeps the draft, previous row and backup data intact',
 for(const failure of ['invalid definition','quota'])test(`a new ${failure} error dismisses the previous success without losing the retry draft`,async()=>{
  const h=await setup();h.click('[data-context-board]');await h.type('[data-board-condition]','x > 0');h.click('[data-board-save]');const saved=h.data();assert.equal(h.$('#toast').hidden,false);assert.match(h.$('#toast').textContent,/조건·정의를 기록/);
  h.click('[data-context-board]');await h.type('[data-board-condition]','x > 1');h.click('[data-board-mode="definition"]');await h.type('[data-board-definition]',failure==='quota'?'a := x+1':'a = x+1');const field=h.$('[data-board-definition]');field.setSelectionRange(5,7);
- if(failure==='quota'){h.block(true);h.click('[data-board-save]');assert.match(h.$('.work-task-error').textContent,/저장하지 못/);assert.equal(h.$('[data-storage-status]').dataset.noticeState,'failed');}else{assert(h.$('[data-board-save]').disabled);assert.match(h.$('.work-task-error').textContent,/정의는 등호와 구분/);}
+ if(failure==='quota'){h.block(true);h.click('[data-board-save]');assert.match(h.$('.work-task-error').textContent,/저장하지 못/);assert.equal(h.$('[data-storage-status]').dataset.noticeState,'saved');}else{assert(h.$('[data-board-save]').disabled);assert.match(h.$('.work-task-error').textContent,/정의는 등호와 구분/);}
  assert.equal(h.$('#toast').hidden,true);assert.equal(h.$('#toast').textContent,'');assert.equal(h.$('[data-board-definition]'),field);assert.equal(field.selectionStart,5);assert.equal(field.selectionEnd,7);assert.equal(h.$('[data-board-condition]').value,'x > 1');assert.deepEqual(h.data(),saved);
  h.block(false);await h.type('[data-board-definition]','a := x+2');if(failure==='quota')assert.match(h.$('.work-task-error').textContent,/다시 저장 시도/);else assert.equal(h.$('.work-task-error').textContent,'');assert(!h.$('[data-board-save]').disabled);assert.deepEqual(h.data(),saved);h.click('[data-board-save]');assert.equal(h.data().rows[1].condition,'x > 1');assert.equal(h.data().rows[1].bindings.a,'x + 2');assert.equal(h.$('[data-storage-status]').dataset.noticeState,'saved');assert.equal(h.$('#toast').hidden,false);assert.match(h.$('#toast').textContent,/조건·정의를 기록/);
 });
@@ -340,4 +340,14 @@ test('condition board tab reentry restores the active tab after leaving either e
   assert.equal(h.$('[data-board-keyboard]').getAttribute('aria-pressed'),'true');
  }
  h.click('[data-task-close]');assert.deepEqual(h.data(),before);
+});
+
+test('failed existing-row board write at the undo cap preserves every context checkpoint and full retry draft',async()=>{
+ for(const activeAuxId of [null,'aux-1']){
+  const book=notebook();book.activeAuxId=activeAuxId;const row=data=>activeAuxId?data.auxiliary[0].rows[0]:data.rows[data.active];row(book).bindings={t:'x - 1',u:'t ^ 2'};row(book).condition='x ≠ 1';const h=await setup(book),initial=h.data();
+  for(let i=0;i<30;i++){h.click('[data-context-board]');await h.type('[data-board-condition]','x > '+i);h.click('[data-board-save]');}
+  const before=h.data();h.click('[data-context-board]');await h.type('[data-board-condition]','x > 101');h.click('[data-board-mode="definition"]');await h.type('[data-board-definition]','v := x+8');const field=h.$('[data-board-definition]');field.setSelectionRange(5,8,'backward');h.block(true);h.click('[data-board-save]');assert.deepEqual(h.data(),before);assert.equal(field,h.$('[data-board-definition]'));assert.equal(field.value,'v := x+8');assert.deepEqual([field.selectionStart,field.selectionEnd,field.selectionDirection],[5,8,'backward']);assert.equal(h.$('[data-board-condition]').value,'x > 101');assert.match(h.$('.work-task-error').textContent,/다시 저장 시도/);h.block(false);h.click('[data-task-close]');
+  for(let i=29;i>=0;i--){h.click('[data-history-undo]');assert.equal(row(h.data()).condition,i===0?'x ≠ 1':'x > '+(i-1));}assert.deepEqual(h.data(),initial);assert(h.$('[data-history-undo]').disabled);
+  h.click('[data-context-board]');await h.type('[data-board-condition]','x > 101');h.click('[data-board-mode="definition"]');await h.type('[data-board-definition]','v := x+8');h.block(true);h.click('[data-board-save]');assert.deepEqual(h.data(),initial);h.block(false);h.click('[data-board-save]');const saved=h.data();assert.equal(row(saved).condition,'x > 101');assert.deepEqual(row(saved).bindings,{t:'x - 1',u:'t ^ 2',v:'x + 8'});h.click('[data-history-undo]');assert.deepEqual(h.data(),initial);
+ }
 });

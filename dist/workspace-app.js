@@ -794,8 +794,10 @@ function saveContextBoard(){
  const next=boardContext(),t=task;
  if(t.owner){resumeBoardInput(t.owner,next);return;}
  if(t.row!==current()||t.sheet!==state)throw Error('적용할 줄을 다시 선택하세요.');
- const old={};for(const key of Object.keys(next))old[key]=t.row[key];checkpoint();Object.assign(t.row,next);
- if(!save()){for(const [key,value]of Object.entries(old))if(value===undefined)delete t.row[key];else t.row[key]=value;history.pop();t.saveError=true;previewContextBoard();return;}
+ if(!storageCurrent())throw Error(STORAGE_CHANGED);
+ const old={},priorSaveFailed=saveFailed,priorActiveAux=book.activeAuxId,snapshot=JSON.stringify(book);for(const key of Object.keys(next))old[key]=t.row[key];Object.assign(t.row,next);
+ if(!save()){for(const [key,value]of Object.entries(old))if(value===undefined)delete t.row[key];else t.row[key]=value;book.activeAuxId=priorActiveAux;saveFailed=priorSaveFailed;storageNotice();if(storageConflict)throw Error(STORAGE_CHANGED);t.saveError=true;previewContextBoard();return;}
+ history.push({book:snapshot,view:null});if(history.length>30)history.shift();
  const back=taskReturn;dockExpanded=back?.expanded??dockExpanded;render();$('.work-context').open=true;restoreTaskFocus(back?.focus,false,true);toast('조건·정의를 기록했습니다. 수식 자체는 바꾸지 않았습니다.');
 }
 
