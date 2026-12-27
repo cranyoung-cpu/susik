@@ -49,3 +49,16 @@ test('reading progress preserves free and board drafts and the selected auxiliar
   assert.equal(h.$(selector),field);assert.deepEqual([field.selectionStart,field.selectionEnd],[1,3]);assert.equal(h.$('[data-work-task]').innerHTML,markup);assert.deepEqual(h.data(),before);assert.equal(h.writes(),writes);
  }
 });
+
+test('a failed answer check at the undo cap preserves every prior checkpoint and its draft',async()=>{
+ const h=await setup(),before=h.data();h.click('[data-practice-open]');
+ for(let i=0;i<30;i++){h.input('[data-practice-answer]',String(10+i));h.click('[data-practice-check]');}
+ const last=h.data();h.input('[data-practice-answer]','128');const field=h.$('[data-practice-answer]');field.setSelectionRange(1,2);h.block(true);h.click('[data-practice-check]');
+ assert.deepEqual(h.data(),last);assert.equal(h.$('[data-practice-answer]'),field);assert.equal(field.value,'128');assert.deepEqual([field.selectionStart,field.selectionEnd],[1,2]);assert.match(h.$('.work-task-error').textContent,/저장하지 못/);assert.equal(h.$('[data-storage-status]').dataset.noticeState,'saved');
+ h.block(false);h.click('[data-task-close]');for(let i=0;i<30;i++){assert(!h.$('[data-history-undo]').disabled);h.click('[data-history-undo]');}
+ assert(h.$('[data-history-undo]').disabled);assert.deepEqual(h.data(),before);
+ h.click('[data-practice-open]');h.input('[data-practice-answer]','128');h.block(true);h.click('[data-practice-check]');assert.deepEqual(h.data(),before);
+ h.block(false);h.click('[data-practice-check]');const success=h.data();assert.equal(success.rows[success.active].practiceFeedback.status,'correct');
+ h.click('[data-task-close]');h.click('[data-history-undo]');assert.deepEqual(h.data(),before);
+ const reloaded=await setup(success);assert.deepEqual(reloaded.data(),success);
+});
