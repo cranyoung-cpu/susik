@@ -101,3 +101,18 @@ test('failed logic record removal retains all 30 undo checkpoints; retry is undo
   h.click('[data-logic-remove="0"]');const reloaded=await setup(h.data());assert.deepEqual(reloaded.data(),removed);assert.equal(reloaded.document.querySelector('[data-logic-remove="0"]'),null);
  }
 });
+
+test('failed prior-row deletion or restoration preserves 30 undo checkpoints and retry is undoable',async()=>{
+ for(const aux of [false,true])for(const restoring of [false,true]){
+  const book=notebook();if(aux)book.activeAuxId='aux-1';const sheet=aux?book.auxiliary[0]:book;if(restoring)sheet.rows[0].archived=true;
+  const h=await setup(book),before=h.data();
+  const open=()=>{if(restoring)h.click('[data-deleted-open]');else h.click('[data-row-remove="0"]');};
+  const act=()=>h.click(restoring?'[data-row-restore="0"]':'[data-row-remove-confirm]');
+  const expected=structuredClone(before),expectedSheet=aux?expected.auxiliary[0]:expected;if(restoring)delete expectedSheet.rows[0].archived;else expectedSheet.rows[0].archived=true;
+  for(let i=0;i<30;i++){const field=h.$('[data-work-condition]');field.value='condition '+i;field.onchange({target:field});}
+  const saved=h.data();open();h.block(true);act();assert.deepEqual(h.data(),saved);assert.equal(h.$('[data-storage-status]').dataset.noticeState,'saved');assert.match(h.$('.work-task-error').textContent,/저장하지 못/);h.click('[data-task-close]');
+  h.block(false);for(let i=0;i<30;i++){assert(!h.$('[data-history-undo]').disabled);h.click('[data-history-undo]');}assert.deepEqual(h.data(),before);assert(h.$('[data-history-undo]').disabled);
+  open();h.block(true);act();assert.deepEqual(h.data(),before);h.block(false);act();assert.deepEqual(h.data(),expected);h.click('[data-history-undo]');assert.deepEqual(h.data(),before);
+  open();act();assert.deepEqual(h.data(),expected);const reloaded=await setup(h.data());assert.deepEqual(reloaded.data(),expected);
+ }
+});

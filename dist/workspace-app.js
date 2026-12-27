@@ -409,8 +409,9 @@ function confirmAuxiliaryRemoval(){
 }
 function confirmRowRemoval(){
  if(task?.kind!=='remove-row'||task.sheet!==state||state.rows[task.index]!==task.row)return;
- rowRemovalInfo(book,state,task.index);const {row,view,freeInput}=task;checkpoint(view);row.archived=true;
- if(!save()){delete row.archived;history.pop();throw Error('삭제 상태를 저장하지 못했습니다. 원래 수식은 유지됩니다.');}
+ rowRemovalInfo(book,state,task.index);if(!storageCurrent())throw Error(STORAGE_CHANGED);const {row,view,freeInput}=task,priorArchived=row.archived,priorSaveFailed=saveFailed,priorActiveAux=book.activeAuxId,snapshot=JSON.stringify(book);row.archived=true;
+ if(!save()){if(priorArchived===undefined)delete row.archived;else row.archived=priorArchived;book.activeAuxId=priorActiveAux;saveFailed=priorSaveFailed;storageNotice();throw Error(storageConflict?STORAGE_CHANGED:'삭제 상태를 저장하지 못했습니다. 원래 수식은 유지됩니다.');}
+ history.push({book:snapshot,view});if(history.length>30)history.shift();
  render(view);resumeFreeInput(freeInput);toast('수식을 목록에서 삭제했습니다. 풀이 관리에서 실행 취소할 수 있습니다.');
 }
 function openDeletedRows(){
@@ -419,8 +420,9 @@ function openDeletedRows(){
 }
 function restoreDeletedRow(index){
  if(task?.kind!=='deleted-rows'||task.sheet!==state||!state.rows[index]?.archived)return;
- const row=state.rows[index];checkpoint();delete row.archived;
- if(!save()){row.archived=true;history.pop();throw Error('복구 상태를 저장하지 못했습니다. 다시 시도해 주세요.');}
+ if(!storageCurrent())throw Error(STORAGE_CHANGED);const row=state.rows[index],priorSaveFailed=saveFailed,priorActiveAux=book.activeAuxId,snapshot=JSON.stringify(book);delete row.archived;
+ if(!save()){row.archived=true;book.activeAuxId=priorActiveAux;saveFailed=priorSaveFailed;storageNotice();throw Error(storageConflict?STORAGE_CHANGED:'복구 상태를 저장하지 못했습니다. 다시 시도해 주세요.');}
+ history.push({book:snapshot,view:null});if(history.length>30)history.shift();
  historyStart=null;render();toast('원래 위치에 수식을 복구했습니다.');
 }
 
