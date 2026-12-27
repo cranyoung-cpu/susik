@@ -986,7 +986,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dis
  if(b.hasAttribute('data-aux-confirm'))applyAuxiliary();
  if(b.hasAttribute('data-aux-delete'))openAuxiliaryRemoval();
  if(b.hasAttribute('data-aux-remove-confirm'))confirmAuxiliaryRemoval();
- if(b.hasAttribute('data-operation-group')){operationGroup[operationPage]=b.dataset.operationGroup;if(operationPage==='expression'){task.category=b.dataset.operationGroup;drawLaws();}else showEquationPage();}
+ if(b.hasAttribute('data-operation-group')){const group=b.dataset.operationGroup;operationGroup[operationPage]=group;if(operationPage==='expression'){task.category=group;drawLaws();}else showEquationPage();[...app.querySelectorAll('[data-operation-group]')].find(el=>el.dataset.operationGroup===group)?.focus({preventScroll:true});}
  if(b.hasAttribute('data-equation-mode'))openBalance({mode:b.dataset.equationMode,side:selectionView.side||0,selected:selectionView.scoped?[]:[...selectionView.selected]});
  if(b.dataset.selectedBalance==='transpose')openBalance({mode:'transpose',side:selectionView.side||0,selected:[...selectionView.selected]});
  if(b.hasAttribute('data-operand-term')){const key=b.dataset.operandTerm;task.operandPicks=task.operandPicks.includes(key)?task.operandPicks.filter(k=>k!==key):[...task.operandPicks,key];pickBalanceOperand();redrawBalanceControl(b,'data-operand-term');}
