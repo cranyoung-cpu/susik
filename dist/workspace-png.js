@@ -1,4 +1,5 @@
 import {isManualRow} from './workspace-backup.js';
+import {logicRoleLabel} from './workspace-export.js';
 
 export const PNG_ROW_LIMIT=20;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -17,7 +18,7 @@ export function pngSelection(sheet,{from=sheet.active,to=from,context=true,notes
    }
    for(const [name,value]of Object.entries(row.bindings||{}))details.push(['치환 정의',`${name} := ${value}`]);
    for(const branch of row.pendingCases||[])details.push(['별도 경우',`${branch.condition}: ${branch.equation}`]);
-   for(const statement of row.logicStatements||[])details.push(['기호 기록 · 미검증',[statement.domain,statement.formula,statement.meaning].filter(Boolean).join('\n')]);
+   for(const statement of row.logicStatements||[])details.push(['기호 기록 · '+logicRoleLabel(statement.kind)+' · 미검증',[statement.domain,statement.formula,statement.meaning].filter(Boolean).join('\n')]);
   }
   if(notes&&row.note)details.push(['내 설명 · 수학적 검증 안 됨',row.note]);
   return {number:index+1,title:row.title||'수식',formula:row.displayLatex||row.value,plain:row.value,manual:isManualRow(row),details};

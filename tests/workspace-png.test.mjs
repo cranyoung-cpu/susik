@@ -7,7 +7,7 @@ test('PNG selection whitelists only the selected visible rows and requested anno
  const s=sheet(),before=structuredClone(s),selection=pngSelection(s),text=JSON.stringify(selection);
  assert.equal(selection.sheet,'보조 1');assert.equal(selection.rows.length,1);assert.equal(selection.rows[0].number,2);assert.equal(selection.rows[0].manual,true);
  for(const secret of ['PRIVATE_OTHER','PRIVATE_HIDDEN','PRIVATE_NOTE','PRIVATE_ANSWER','PRIVATE_FEEDBACK','PRIVATE_ORIGIN','PRIVATE_BRANCH_HISTORY','PRIVATE_LOGIC_METADATA'])assert(!text.includes(secret),secret);
- assert.deepEqual(selection.rows[0].details.map(([label])=>label),['변형 이유','조건','가정','제외','치환 정의','별도 경우','기호 기록 · 미검증']);assert.equal(selection.rows[0].details[1][1],'x ≠ 1 · x > 0');
+ assert.deepEqual(selection.rows[0].details.map(([label])=>label),['변형 이유','조건','가정','제외','치환 정의','별도 경우','기호 기록 · 종류 미지정 · 미검증']);assert.equal(selection.rows[0].details[1][1],'x ≠ 1 · x > 0');
  const bare=pngSelection(s,{context:false,reasons:false});assert.deepEqual(bare.rows[0].details,[]);const memo=pngSelection(s,{notes:true});assert(memo.rows[0].details.some(([label,text])=>label.includes('내 설명')&&text===row.note));assert.deepEqual(s,before);
 });
 test('PNG ranges skip hidden rows, reject excessive or reversed ranges and retain LaTeX display',()=>{
@@ -29,4 +29,15 @@ test('stored binding headings describe definitions before, during and after actu
  assert.deepEqual(visible.rows[0].details,[]);
  for(const r of visible.rows.slice(1))assert.deepEqual(r.details,[['조건','θ ∈ ℝ'],['치환 정의','t := sin(theta)'],['치환 정의','u := cos(theta)']]);
  assert(bare.rows.every(r=>!r.details.length));assert.deepEqual(s,before);
+});
+
+test('PNG keeps recorded logic roles distinct without inferring truth or disclosing unknown metadata',()=>{
+ const s=sheet(),kinds=['가정','정의','주장',undefined,'PRIVATE_KIND'];
+ s.rows[1].logicStatements=kinds.map(kind=>({kind,domain:'x ∈ ℝ',formula:'x > 0',meaning:'<양수>',verification:'correct'}));
+ const before=structuredClone(s),selection=pngSelection(s,{reasons:false}),html=pngMarkup(selection,()=>''),labels=['가정','정의','주장','종류 미지정','종류 미지정'];
+ assert.deepEqual(selection.rows[0].details.slice(-5),labels.map(role=>['기호 기록 · '+role+' · 미검증','x ∈ ℝ\nx > 0\n<양수>']));
+ for(const role of labels)assert(html.includes('기호 기록 · '+role+' · 미검증'));
+ assert.match(html,/&lt;양수&gt;/);assert.match(html,/동치 미확인/);assert.doesNotMatch(html,/PRIVATE_|correct/);
+ assert.deepEqual(pngSelection(s,{context:false,reasons:false}).rows[0].details,[]);
+ assert.deepEqual(s,before);
 });
