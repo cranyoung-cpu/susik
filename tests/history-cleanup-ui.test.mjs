@@ -76,3 +76,17 @@ test('deleting the only row on the last page returns to a full previous page and
  h.click('[data-row-remove="24"]');h.click('[data-row-remove-confirm]');assert.deepEqual(indices(),Array.from({length:24},(_,i)=>i));assert.equal(h.data().active,0);
  h.click('[data-history-undo]');assert.deepEqual(indices(),[24]);assert.deepEqual(h.data(),before);
 });
+
+test('inline condition changes immediately expose undo on main and auxiliary sheets without redrawing the field',async()=>{
+ for(const aux of [false,true]){
+  const book=notebook();book.activeAuxId=aux?'aux-1':null;
+  const h=await setup(book),before=h.data(),field=h.$('[data-work-condition]');
+  assert(h.$('[data-history-undo]').disabled);
+  field.value='x > 10';field.onchange({target:field});
+  assert.equal(h.$('[data-work-condition]'),field);assert(!h.$('[data-history-undo]').disabled);
+  const first=h.data();h.click('[data-direct-toggle]');assert(!h.$('[data-direct-undo]').disabled);assert.equal(h.$('[data-work-condition]'),field);
+  field.value='x > 20';field.onchange({target:field});assert.equal(h.$('[data-work-condition]'),field);assert(!h.$('[data-direct-undo]').disabled);
+  h.click('[data-direct-undo]');assert.deepEqual(h.data(),first);
+  h.click('[data-history-undo]');assert.deepEqual(h.data(),before);assert(h.$('[data-history-undo]').disabled);
+ }
+});

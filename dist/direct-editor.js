@@ -223,5 +223,5 @@ export function createDirectEditor({onApply,onPreview,onUndo,onReset,onPrevious,
    substitute(){const definition=part;let source=full;if(ids.length>1&&ids.length<terms.length)source=resultFor(part);onSubstitute?.({definition,source});}};
  }
  function factorChoicesFor(ids){try{return commonFactorChoices(state.raw,ids);}catch{return [];}}
- return {mount,begin,resize,open,setExpanded,refresh:draw,transformContext,select(index){if(state?.info?.terms[index]){state.selected=[index];state.mode=null;draw();}},get rowIndex(){return state?.rowIndex;},get raw(){return state?.fullRaw;}};
+ return {mount,begin,resize,open,setExpanded,refresh:draw,setCanUndo(value){if(!state)return;state.canUndo=value;const button=root?.querySelector("[data-direct-undo]");if(button)button.disabled=!value;},transformContext,select(index){if(state?.info?.terms[index]){state.selected=[index];state.mode=null;draw();}},get rowIndex(){return state?.rowIndex;},get raw(){return state?.fullRaw;}};
 }
